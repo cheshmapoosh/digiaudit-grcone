@@ -12,6 +12,7 @@ export interface HierarchySelectionNode {
   code: string;
   name: string;
   selectable: boolean;
+  unavailableReason?: string;
 }
 
 type TreeNode = HierarchySelectionNode & { children: TreeNode[]; selectableDescendantIds: string[] };
@@ -70,9 +71,11 @@ function ChoiceItem({ node, selected, collapsed, search, busy, onToggle }: {
     onChange={(event) => onToggle(groupIds, event.target.checked)} /> : null;
   return <TreeItemCustom data-node-id={node.id} expanded={Boolean(search) || !collapsed.has(node.id)}
     content={<div className={node.selectable ? "hierarchyChoiceRow" : "hierarchyChoiceRow hierarchyChoiceGroup"}>
-      {node.selectable ? <CheckBox accessibleName={label} checked={selected.has(node.id)} disabled={busy}
+      {node.selectable || node.unavailableReason ? <CheckBox accessibleName={node.unavailableReason ? label + " — " + node.unavailableReason : label}
+        checked={selected.has(node.id)} disabled={busy || !node.selectable}
         onChange={(event) => onToggle([node.id], event.target.checked)} /> : groupCheckbox}
       <Text>{label}</Text>
+      {node.unavailableReason ? <Text>{node.unavailableReason}</Text> : null}
     </div>}>
     {node.children.map((child) => <ChoiceItem key={child.id} node={child} selected={selected}
       collapsed={collapsed} search={search} busy={busy} onToggle={onToggle} />)}
@@ -81,7 +84,7 @@ function ChoiceItem({ node, selected, collapsed, search, busy, onToggle }: {
 
 export function HierarchyMultiSelectionDialog({ open, title, searchAccessibleName, nodes,
   selectedIds, busy, confirmText, cancelText, onConfirm, onClose, loading = false,
-  error, confirmDisabled = false, onSelectionChange }: {
+  error, confirmDisabled = false, requireSelection = false, emptyText, onSelectionChange }: {
   open: boolean;
   title: string;
   searchAccessibleName: string;
@@ -95,6 +98,8 @@ export function HierarchyMultiSelectionDialog({ open, title, searchAccessibleNam
   loading?: boolean;
   error?: string | null;
   confirmDisabled?: boolean;
+  requireSelection?: boolean;
+  emptyText?: string;
   onSelectionChange?: (ids: Set<string>) => void;
 }) {
   const { t } = useTranslation();
@@ -145,13 +150,13 @@ export function HierarchyMultiSelectionDialog({ open, title, searchAccessibleNam
       {error ? <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip> : null}
       {loading ? <BusyIndicator active delay={0} /> : null}
       <div className="hierarchyMultiSelectionTree">
-        <Tree accessibleName={title} noDataText={t("common.noData")} inert={busy || loading} onItemToggle={toggleExpansion}>
+        <Tree accessibleName={title} noDataText={query ? t("common.noData") : emptyText ?? t("common.noData")} inert={busy || loading} onItemToggle={toggleExpansion}>
           {visible.map((node) => <ChoiceItem key={node.id} node={node} selected={selected}
             collapsed={collapsed} search={query} busy={busy} onToggle={toggle} />)}
         </Tree>
       </div>
       <DialogFooter>
-        <Button design="Emphasized" disabled={busy || loading || Boolean(error) || confirmDisabled} onClick={() => onConfirm(selected)}>{confirmText}</Button>
+        <Button design="Emphasized" disabled={busy || loading || Boolean(error) || confirmDisabled || (requireSelection && !selected.size)} onClick={() => onConfirm(selected)}>{confirmText}</Button>
         <Button design="Transparent" disabled={busy} onClick={close}>{cancelText}</Button>
       </DialogFooter>
     </div>

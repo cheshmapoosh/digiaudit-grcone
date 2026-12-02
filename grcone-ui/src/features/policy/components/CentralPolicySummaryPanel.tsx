@@ -2,7 +2,7 @@ import { DialogFooterBar } from "@/shared/components/DialogFooter";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { CatalogActionButton as Button } from "@/shared/components/CatalogActionButton";
-import { Label, ObjectStatus, Text, Title } from "@ui5/webcomponents-react";
+import { Bar, Label, ObjectStatus, Text, Title } from "@ui5/webcomponents-react";
 
 import { formatPersianDate } from "@/shared/utils/date.utils";
 import type { CentralPolicyAnyDetail, CentralPolicyType } from "../domain/centralPolicy.model";
@@ -21,7 +21,7 @@ interface Props {
 function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="policySummaryRow">
-      <Label showColon>{label}</Label>
+      <Label showColon wrappingType="None">{label}</Label>
       <div>{value}</div>
     </div>
   );
@@ -52,7 +52,7 @@ export default function CentralPolicySummaryPanel({
 
   return (
     <div className="policySummaryPanel">
-      <Title level="H4">{t("common.details")}</Title>
+      <Bar startContent={<Title level="H4">{t("common.details")}</Title>} />
       <div className="policySummaryGrid">
         <Row label={t("policy.fields.identifier", { defaultValue: "شناسه" })} value={<Text>{value.code}</Text>} />
         <Row label={t("policy.fields.name", { defaultValue: "نام" })} value={<Text>{value.title}</Text>} />

@@ -6,16 +6,11 @@ import com.digiaudit.grcone.modules.masterdata.assignment.accountgrouprisk.api.d
 import com.digiaudit.grcone.modules.masterdata.assignment.accountgrouprisk.api.dto.AccountGroupRiskAssignmentDtos.LifecycleChange;
 import com.digiaudit.grcone.modules.masterdata.assignment.accountgrouprisk.api.dto.AccountGroupRiskAssignmentDtos.Selection;
 import com.digiaudit.grcone.modules.masterdata.catalog.accountgroup.domain.enums.CentralAccountGroupImportance;
-import com.digiaudit.grcone.modules.masterdata.classification.controlaccountgroup.api.dto.AccountGroupControlSelection;
-import com.digiaudit.grcone.modules.masterdata.classification.controlaccountgroup.api.dto.CentralControlAccountGroupResponse;
-import com.digiaudit.grcone.modules.masterdata.classification.controlobjectiveaccountgroup.api.dto.AccountGroupControlObjectiveSelection;
-import com.digiaudit.grcone.modules.masterdata.classification.controlobjectiveaccountgroup.api.dto.CentralControlObjectiveAccountGroupResponse;
 import com.digiaudit.grcone.modules.masterdata.shared.domain.MasterDataLifecycleStatus;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PositiveOrZero;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -26,8 +21,6 @@ public final class CentralAccountGroupDtos {
 
   public record AggregateResponse(UUID entityId, UUID revisionId, long version,
       List<DocumentCommandResponse> finalizedDocuments, Detail entity,
-      @JsonInclude(JsonInclude.Include.NON_NULL) List<CentralControlAccountGroupResponse> controlClassifications,
-      @JsonInclude(JsonInclude.Include.NON_NULL) List<CentralControlObjectiveAccountGroupResponse> controlObjectiveClassifications,
       @JsonInclude(JsonInclude.Include.NON_NULL) List<AccountGroupRiskAssignmentDtos.Response> riskAssignments) {}
 
   public record Create(
@@ -41,8 +34,6 @@ public final class CentralAccountGroupDtos {
       LocalDate validFrom,
       LocalDate validTo,
       @Valid DocumentAggregateBatchRequest documents,
-      List<@NotNull @Valid AccountGroupControlSelection> controlsToAdd,
-      List<@NotNull @Valid AccountGroupControlObjectiveSelection> controlObjectivesToAdd,
       List<@NotNull @Valid Selection> riskTemplatesToAdd) {}
 
   public record Update(
@@ -57,20 +48,8 @@ public final class CentralAccountGroupDtos {
       @Valid ParentChange parentChange,
       MasterDataLifecycleStatus status,
       Integer sortOrder,
-      List<@NotNull @Valid AccountGroupControlSelection> controlsToAdd,
-      List<@NotNull @Valid AccountGroupControlObjectiveSelection> controlObjectivesToAdd,
-      List<@NotNull @Valid ControlLifecycleChange> controlLifecycleChanges,
-      List<@NotNull @Valid ControlObjectiveLifecycleChange> controlObjectiveLifecycleChanges,
       List<@NotNull @Valid Selection> riskTemplatesToAdd,
       List<@NotNull @Valid LifecycleChange> riskAssignmentLifecycleChanges) {}
-
-  public enum ClassificationLifecycleOperation { ACTIVATE, INACTIVATE, DELETE }
-
-  public record ControlLifecycleChange(@NotNull UUID controlId, @NotNull UUID classificationId,
-      @NotNull @PositiveOrZero Long version, @NotNull ClassificationLifecycleOperation operation) {}
-
-  public record ControlObjectiveLifecycleChange(@NotNull UUID controlObjectiveId, @NotNull UUID classificationId,
-      @NotNull @PositiveOrZero Long version, @NotNull ClassificationLifecycleOperation operation) {}
 
   public record ParentChange(UUID parentAccountGroupId) {}
 

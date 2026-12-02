@@ -14,7 +14,7 @@ public class GlobalControlMapper {
 
   public GlobalControlDtos.Detail control(GlobalControlEntity e) {
     return new GlobalControlDtos.Detail(e.getId(), "globalControl", e.getCode(), e.getName(),
-        e.getDescription(), e.getControlGroupId(), e.getControlType(),
+        e.getDescription(), e.getControlGroupId(),
         Boolean.TRUE.equals(e.getTestRequired()), e.getValidFrom(), e.getValidTo(),
         e.getStatus(), e.getVersion(), e.getCreatedAt(), e.getUpdatedAt());
   }

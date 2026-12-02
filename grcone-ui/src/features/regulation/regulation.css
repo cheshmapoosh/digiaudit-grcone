@@ -2,9 +2,9 @@
 .regulationFclColumn { height: 100%; min-height: 0; padding: 0; box-sizing: border-box; }
 .regulationListReport { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: var(--sapContent_Space_Tiny); height: 100%; min-height: 0; }
 .regulationTreeFrame { grid-row: 3; min-height: 0; overflow: auto; padding: 0; box-sizing: border-box; }
-.regulationSummaryPanel { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1rem; min-height: 100%; }
-.regulationSummaryGrid { display: grid; gap: 0.875rem; align-content: start; padding: 1rem; }
-.regulationSummaryRow { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 0.75rem; align-items: start; }
+.regulationSummaryPanel { display: grid; grid-template-rows: auto 1fr auto; gap: 1rem; min-height: 100%; min-width: 0; }
+.regulationSummaryGrid { display: grid; gap: 0.75rem; align-content: start; min-height: 18rem; padding: 1rem; }
+.regulationSummaryRow { display: grid; grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr); gap: 0.5rem; align-items: start; }
 .regulationSummaryActions, .regulationObjectFooter { display: flex; justify-content: center; gap: 1rem; padding-block-start: 0.5rem; }
 .regulationDialogContent { padding: 0.75rem; box-sizing: border-box; }
 .regulationObjectPage { display: grid; gap: 0.75rem; min-width: 0; }
@@ -23,7 +23,7 @@
 .regulationImportContent { gap: var(--sapContent_Space_Small); padding: var(--sapContent_Space_Small); box-sizing: border-box; }
 .regulationImportActions, .regulationRequirementsTab { gap: var(--sapContent_Space_Small); }
 .regulationImportTableFrame { max-height: 50vh; overflow: auto; min-width: 0; }
-@media (max-width: 900px) { .regulationHeaderGrid, .regulationFormGrid, .regulationSummaryRow { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .regulationHeaderGrid, .regulationFormGrid { grid-template-columns: 1fr; } }
 
 @media (min-width: 1101px) {
   .regulationHeaderGrid, .regulationFormGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem 1rem; }

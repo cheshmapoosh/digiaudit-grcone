@@ -168,8 +168,8 @@ Prompt 3.3 records an explicit project-owner scope correction for the counted Do
 19. `central_policy_version_subprocess_scope`
 20. `central_policy_version_control_scope`
 21. `central_policy_version_requirement_scope`
-22. `central_control_account_group`
-23. `central_control_objective_account_group`
+22. `central_control_account_group` (retired in V1207)
+23. `central_control_objective_account_group` (retired in V1207)
 24. `central_subprocess_risk_control_coverage`
 25. `central_subprocess_risk_control_objective_coverage`
 26. `central_subprocess_control_control_objective_coverage`

@@ -20,33 +20,27 @@ public class GlobalControlEntity extends CentralDefinitionEntity {
   @Column(name = "control_group_id", nullable = false, columnDefinition = "RAW(16)")
   private UUID controlGroupId;
 
-  @Column(name = "control_type", nullable = false, length = 64)
-  private String controlType;
-
   @Column(name = "test_required", nullable = false)
   private Boolean testRequired;
 
   protected GlobalControlEntity() {}
 
   public GlobalControlEntity(UUID id, String code, String name, String description,
-      UUID controlGroupId, String controlType, boolean testRequired, LocalDate validFrom,
+      UUID controlGroupId, boolean testRequired, LocalDate validFrom,
       LocalDate validTo, UUID actor, Instant now) {
     super(id, code, name, description, validFrom, validTo, actor, now);
     this.controlGroupId = controlGroupId;
-    this.controlType = controlType;
     this.testRequired = testRequired;
   }
 
-  public void update(String name, String description, UUID controlGroupId, String controlType,
+  public void update(String name, String description, UUID controlGroupId,
       boolean testRequired, LocalDate validFrom, LocalDate validTo, UUID actor, Instant now) {
     updateDefinition(name, description, validFrom, validTo, actor, now);
     this.controlGroupId = controlGroupId;
-    this.controlType = controlType;
     this.testRequired = testRequired;
   }
 
   public String getName() { return getTitle(); }
   public UUID getControlGroupId() { return controlGroupId; }
-  public String getControlType() { return controlType; }
   public Boolean getTestRequired() { return testRequired; }
 }

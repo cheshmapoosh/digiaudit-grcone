@@ -42,7 +42,6 @@
   "catalogImport.fields.OBJECTIVE_TYPE": "نوع هدف",
   "catalogImport.fields.OBJECTIVE_CLASS": "طبقه هدف کنترلی",
   "catalogImport.fields.CONTROL_CLASS": "طبقه کنترل",
-  "catalogImport.fields.GLOBAL_CONTROL_TYPE": "نوع کنترل",
   "catalogImport.fields.TEST_REQUIRED": "برای آزمون",
   "catalogImport.fields.CONTROL_IMPORTANCE": "اهمیت",
   "catalogImport.fields.CONTROL_RISK": "ریسک کنترل",

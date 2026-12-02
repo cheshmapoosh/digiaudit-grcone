@@ -112,8 +112,8 @@ The dotted arrows identify inherited-reference validation and Effective dependen
 | B2 | `central_subprocess_risk_scope` | Subprocess + Risk Template | Establishes Risk contextual membership. |
 | B3 | `central_subprocess_control_objective_scope` | Subprocess + Control Objective | Establishes Objective contextual membership. |
 | B4 | `central_subprocess_requirement_scope` | Subprocess + Regulation Requirement | Establishes Requirement contextual membership. |
-| B5 | `central_control_account_group` | Control + Account Group | Direct classification relation. |
-| B6 | `central_control_objective_account_group` | Control Objective + Account Group | Direct classification relation. |
+| B5 | `central_control_account_group` | Control + Account Group | Historical creation wave. V1207 drops this table. |
+| B6 | `central_control_objective_account_group` | Control Objective + Account Group | Historical creation wave. V1207 drops this table. |
 | B7 | `central_policy_subprocess_scope` | Policy + Subprocess | Baseline policy inclusion. |
 | B7a | `central_policy_organization_scope` | Policy + Organization | Explicit Central Organization relation, distinct from Local applicability. |
 | B8 | `central_policy_control_scope` | Policy + Central Control Scope | Exact-context policy decision. |

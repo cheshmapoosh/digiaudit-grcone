@@ -28,6 +28,7 @@ public record OrganizationResponse(
         UUID updatedBy,
         Instant deletedAt,
         UUID deletedBy,
-        java.util.List<OrganizationOwnerView> ownerAssignments
+        java.util.List<OrganizationOwnerView> ownerAssignments,
+        java.util.List<OrganizationGlobalControlView> globalControls
 ) {
 }

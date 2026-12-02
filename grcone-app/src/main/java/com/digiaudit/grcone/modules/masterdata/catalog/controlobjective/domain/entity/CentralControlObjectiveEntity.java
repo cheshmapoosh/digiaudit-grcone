@@ -45,10 +45,6 @@ public class CentralControlObjectiveEntity extends CentralDefinitionEntity {
         id, code, title, description, objectiveClass, validFrom, validTo, actorId, now);
   }
 
-  public void accountGroupClassificationsChanged(UUID actorId, Instant now) {
-    requireNotDeleted();
-    touch(actorId, now);
-  }
 
   public void riskAssignmentsChanged(UUID actorId, Instant now) {
     requireNotDeleted();

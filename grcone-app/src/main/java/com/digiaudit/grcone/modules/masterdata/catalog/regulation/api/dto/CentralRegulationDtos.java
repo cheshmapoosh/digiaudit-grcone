@@ -107,7 +107,10 @@ public final class CentralRegulationDtos {
       @Valid DocumentAggregateBatchRequest documents,
       @Valid RequirementParentChange parentChange,
       MasterDataLifecycleStatus status,
-      Integer sortOrder) {}
+      Integer sortOrder,
+      List<@NotNull @Valid RequirementControlSelection> controlsToAdd) {}
+
+  public record RequirementControlSelection(@NotNull UUID controlId, @NotNull Long version) {}
 
   public record RequirementParentChange(@NotNull UUID regulationId) {}
 

@@ -6,6 +6,7 @@ import { BusyIndicator, Dialog, MessageStrip } from "@ui5/webcomponents-react";
 import "@ui5/webcomponents-fiori/dist/FlexibleColumnLayout.js";
 
 import { useCatalogActionPermissions } from "@/features/central-catalog/security/catalogPermissions";
+import { controlObjectiveScopeErrorMessage } from "@/features/control-objective-scope/utils/controlObjectiveScopeError";
 import {
   toDocumentAggregateDraftError,
   type DocumentAggregateDraftError,
@@ -91,6 +92,11 @@ function mapError(error: unknown, fallback: string, t: ReturnType<typeof useTran
       return t("controlObjective.validation.objectiveClassTooLong");
     case "DEPENDENCY_EXISTS":
       return t("controlObjective.errors.dependencies");
+    case "CONTROL_OBJECTIVE_SCOPE_ENDPOINT_NOT_ACTIVE":
+    case "CONTROL_OBJECTIVE_SCOPE_ENDPOINT_NOT_FOUND":
+    case "CONTROL_OBJECTIVE_SCOPE_VALIDITY_OUTSIDE_ENDPOINTS":
+    case "CONTROL_OBJECTIVE_SCOPE_CHANGE_INVALID":
+      return controlObjectiveScopeErrorMessage(error, t);
     default:
       return fallback;
   }
@@ -282,6 +288,8 @@ export default function CentralControlObjectivesFclShellPage() {
         ? await centralControlObjectiveApi.create(payload as CreateCentralControlObjectiveCommand)
         : await centralControlObjectiveApi.update(controlObjectiveId!, payload as UpdateCentralControlObjectiveCommand);
     } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      if (code?.startsWith("CONTROL_OBJECTIVE_SCOPE_")) setActiveTab("subprocesses");
       setDocumentError(toDocumentAggregateDraftError(error));
       setObjectError(mapError(error, t(routeMode === "create" ? "controlObjective.errors.create" : "controlObjective.errors.update"), t));
       setBusy(false);

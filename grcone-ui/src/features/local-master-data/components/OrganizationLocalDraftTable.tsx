@@ -21,6 +21,7 @@ const EMPTY_SELECTION = new Set<string>();
 export interface LocalDraftOwner {
     key: string; id: string | null; label: string; contextRef?: ContextRef; subprocessId?: string; definitionId?: string;
     controlScopeRef?: ControlScopeRef; requirementScopeRef?: RequirementScopeRef; available?: boolean; eligible?: boolean;
+    validFrom?: string | null; validTo?: string | null;
 }
 interface Props {
     organizationId: string | null; section: OrganizationLocalSection; owner: LocalDraftOwner;
@@ -34,6 +35,16 @@ interface Props {
 type Row = { draft: OrganizationLocalDraft; original?: LocalRows[OrganizationLocalSection]; pending: boolean };
 const value = (row: LocalBaseRow, key: string) => (row as unknown as Record<string, unknown>)[key];
 const string = (row: LocalBaseRow, key: string): string | null => typeof value(row, key) === "string" ? value(row, key) as string : null;
+
+function policyValidity(owner: LocalDraftOwner, option: LocalOption, previous?: LocalRelationMetadata) {
+    const from = [owner.validFrom, option.validFrom].filter(Boolean).sort().at(-1) ?? null;
+    const to = [owner.validTo, option.validTo].filter(Boolean).sort()[0] ?? null;
+    if (from && to && from > to) return null;
+    if (!previous) return { validFrom: from, validTo: to };
+    if ((from && (!previous.validFrom || previous.validFrom < from))
+        || (to && (!previous.validTo || previous.validTo > to))) return null;
+    return { validFrom: previous.validFrom, validTo: previous.validTo };
+}
 
 /** Reads and local staging only. The Organization aggregate is the sole relationship writer. */
 export default function OrganizationLocalDraftTable({ organizationId, section, owner, editable, busy, resetKey, drafts, onChange, canonicalRows, onStateChange, deepLinkRowId, onInvalidDeepLink, initialStatus = "ALL", onFilterChange }: Props) {
@@ -131,15 +142,35 @@ export default function OrganizationLocalDraftTable({ organizationId, section, o
             setOptions(nextOptions); setHierarchy(nextHierarchy); setCentralScopes(scopes);
         } catch { setPickerError(t("catalogRelation.loadError")); } finally { setPickerLoading(false); }
     };
+    const rowsByIdentity = new Map(allRows.map(row => [row.draft.identityId, row]));
     const excluded = new Set(allRows.filter(row => row.draft.status !== "DELETED").map(row => row.draft.identityId));
+    const validity = policy ? new Map(options.map(option => {
+        const row = rowsByIdentity.get(option.id);
+        const previous = row?.original?.status === "DELETED" ? row.draft.metadata : undefined;
+        return [option.id, policyValidity(owner, option, previous)] as const;
+    })) : null;
     const eligible = new Set(options.filter(option => option.displayLabel && option.code && (!option.status || option.status === "ACTIVE") && !excluded.has(option.id)
-        && (policy || source === "LOCAL_ADDED" || centralScopes.some(scope => scope.definitionId === option.id))).map(option => option.id));
-    const nodes = hierarchy.map(node => ({ ...node, selectable: node.selectable && eligible.has(node.id) }));
+        && (validity ? Boolean(validity.get(option.id)) : source === "LOCAL_ADDED" || centralScopes.some(scope => scope.definitionId === option.id))).map(option => option.id));
+    const policyReason = (id: string) => excluded.has(id) ? t("local.policyPicker.alreadySelected")
+        : validity?.has(id) && !validity.get(id) ? t("local.policyPicker.invalidValidity") : t("local.policyPicker.unavailable");
+    const nodes: HierarchySelectionNode[] = hierarchy.map(node => ({
+        ...node, selectable: node.selectable && eligible.has(node.id),
+        unavailableReason: policy && node.selectable && !eligible.has(node.id) ? policyReason(node.id) : undefined,
+    }));
+    if (policy) {
+        const hierarchyIds = new Set(nodes.map(node => node.id));
+        for (const option of options) {
+            if (hierarchyIds.has(option.id) || !option.code || !option.displayLabel) continue;
+            nodes.push({ id: option.id, parentId: null, code: option.code, name: option.displayLabel,
+                selectable: eligible.has(option.id), unavailableReason: eligible.has(option.id) ? undefined : policyReason(option.id) });
+        }
+    }
+    const pickerNodes = policy && !nodes.some(node => node.selectable || node.unavailableReason) ? [] : nodes;
     const stage = (ids: Set<string>) => {
         if (!editable || busy || pickerLoading || pickerError || [...ids].some(id => !eligible.has(id))) return;
         const staged: OrganizationLocalDraft[] = [];
         for (const id of ids) {
-            const existing = allRows.find(row => row.draft.identityId === id);
+            const existing = rowsByIdentity.get(id);
             if (existing?.original && existing.original.status !== "DELETED") {
                 // Reselecting a pending delete restores its complete metadata draft.
                 const restored = normalize({ ...existing.draft, status: existing.original.status }, existing.original); if (restored) staged.push(restored);
@@ -151,7 +182,8 @@ export default function OrganizationLocalDraftTable({ organizationId, section, o
                 : { key: `${stateKey}:${id}`, section, ownerKey: owner.key, identityId: id, code: option.code!, name: option.displayLabel!,
                     operation: "CREATE_OR_RESTORE", status: "ACTIVE", contextRef: owner.contextRef, controlScopeRef: owner.controlScopeRef, requirementScopeRef: owner.requirementScopeRef,
                     sourceType: policy ? undefined : source, centralReferenceId: source === "INHERITED_FROM_CENTRAL" ? central?.id ?? null : null,
-                    metadata: { validFrom: !policy && source === "INHERITED_FROM_CENTRAL" ? central?.validFrom ?? null : null, validTo: !policy && source === "INHERITED_FROM_CENTRAL" ? central?.validTo ?? null : null,
+                    metadata: { validFrom: policy ? validity?.get(id)?.validFrom ?? null : source === "INHERITED_FROM_CENTRAL" ? central?.validFrom ?? null : null,
+                        validTo: policy ? validity?.get(id)?.validTo ?? null : source === "INHERITED_FROM_CENTRAL" ? central?.validTo ?? null : null,
                         ...(section === "control-scopes" ? { actualOwnerId: null, frequencyCode: null, executionMethodCode: null, testMethodCode: null, localContextNote: null } : {}),
                         ...(policy ? { scopeAction: "INCLUDE" as const } : {}), ...(section === "organization-policies" ? { propagationMode: "DIRECT_ONLY" as const } : {}) } });
         }
@@ -187,14 +219,16 @@ export default function OrganizationLocalDraftTable({ organizationId, section, o
         columns.push({ key: "note", header: t("catalogRelation.note"), cell: row => row.draft.metadata.localContextNote ?? "—" });
     }
     return <FlexBox direction="Column" className="organizationLocalDraftTable">
-        <CatalogRelationToolbar title={t(spec.labelKey)} search={search} onSearch={setSearch} filter={filter} onFilter={next => { setFilter(next); onFilterChange?.(next); }} editable={editable} busy={busy || loading}
+        <CatalogRelationToolbar title={policy ? undefined : t(spec.labelKey)} search={search} onSearch={setSearch} filter={filter} onFilter={next => { setFilter(next); onFilterChange?.(next); }} editable={editable} busy={busy || loading}
             canSelect={!error && owner.available !== false && owner.eligible !== false} canActivate={affected("ACTIVE").length > 0} canInactivate={affected("INACTIVE").length > 0} canDelete={affected("DELETED").length > 0}
             onSelect={() => void openPicker()} onActivate={() => batch("ACTIVE")} onInactivate={() => batch("INACTIVE")} onDelete={() => batch("DELETED")} />
         {!policy && editable && owner.available !== false ? <Select value={source} disabled={busy || pickerOpen} accessibleName={t("catalogRelation.source")} onChange={event => setSource(event.target.value as typeof source)}><Option value="LOCAL_ADDED">{t("local.source.added")}</Option><Option value="INHERITED_FROM_CENTRAL">{t("local.source.inherited")}</Option></Select> : null}
+        {policy && editable && owner.eligible === false ? <MessageStrip design="Information" hideCloseButton>{t("local.policyPicker.inactiveTarget")}</MessageStrip> : null}
         {error ? <MessageStrip design="Negative" hideCloseButton>{error}<CatalogActionButton disabled={busy} onClick={() => setReload(current => current + 1)}>{t("catalogRelation.retry")}</CatalogActionButton></MessageStrip> : null}
         {invalid ? <MessageStrip design="Negative" hideCloseButton>{t("catalogRelation.invalid")}</MessageStrip> : null}
         <CatalogRelationTable rows={displayed} rowKey={row => row.draft.key} columns={columns} selectable={editable} selectedKeys={selected} onSelectionChange={setSelected} accessibleName={t(spec.labelKey)} loading={loading} busy={busy} />
-        {pickerOpen ? <HierarchyMultiSelectionDialog open title={t(spec.labelKey)} searchAccessibleName={t("catalogRelation.search")} nodes={nodes} selectedIds={EMPTY_SELECTION} busy={busy} loading={pickerLoading} error={pickerError}
+        {pickerOpen ? <HierarchyMultiSelectionDialog open title={t(policy ? "local.policyPicker.title" : spec.labelKey)} searchAccessibleName={t("catalogRelation.search")} nodes={pickerNodes} selectedIds={EMPTY_SELECTION} busy={busy} loading={pickerLoading} error={pickerError}
+            requireSelection={policy} emptyText={policy ? t("local.policyPicker.empty") : undefined}
             confirmText={t("common.select")} cancelText={t("common.cancel")} onConfirm={stage} onClose={() => setPickerOpen(false)} /> : null}
     </FlexBox>;
 }

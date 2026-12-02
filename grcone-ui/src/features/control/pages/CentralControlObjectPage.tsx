@@ -4,7 +4,8 @@ import { DialogFooter } from "@/shared/components/DialogFooter";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { CatalogActionButton as Button } from "@/shared/components/CatalogActionButton";
-import { ObjectStatus, Input, Label, MessageStrip, MultiComboBox, MultiComboBoxItem, Option, Select, Tab, Text, TextArea } from "@ui5/webcomponents-react";
+import { ObjectStatus, Input, Label, ListItemStandard, MessageStrip, MultiComboBox, MultiComboBoxItem, Option, Select, SelectDialog, Tab, Text, TextArea } from "@ui5/webcomponents-react";
+import "@ui5/webcomponents-icons/dist/value-help.js";
 
 import {
   DocumentManager,
@@ -16,13 +17,15 @@ import {
 import type { CatalogActionPermissions } from "@/features/central-catalog/security/catalogPermissions";
 import ControlSubprocessScopesTab from "@/features/control-scope/components/ControlSubprocessScopesTab";
 import { useControlScopePermissions } from "@/features/control-scope/security/controlScopePermissions";
-import { ControlAccountGroupsTab, EMPTY_CLASSIFICATION_DRAFT_STATE, useControlAccountGroupPermissions, type ClassificationDraftState } from "@/features/control-account-group";
+import type { ProcessNode } from "@/features/process/domain/process.model";
+import { intersectValidity } from "@/features/process/domain/subprocessScopeValidity";
 import { ControlRiskTemplateAssignmentsTab, EMPTY_RISK_CONTROL_ASSIGNMENT_DRAFT_STATE, useRiskControlAssignmentPermissions, type RiskControlAssignmentDraftState } from "@/features/risk-control-assignment";
 import { ControlRequirementAssignmentsTab, EMPTY_REQUIREMENT_CONTROL_ASSIGNMENT_DRAFT_STATE, useRequirementControlAssignmentPermissions, type RequirementControlAssignmentDraftState } from "@/features/requirement-control-assignment";
 import { ControlControlObjectiveAssignmentsTab, EMPTY_CONTROL_CONTROL_OBJECTIVE_ASSIGNMENT_DRAFT_STATE, useControlControlObjectiveAssignmentPermissions, type ControlControlObjectiveAssignmentDraftState } from "@/features/control-control-objective-assignment";
 import { DetailTabContainer } from "@/shared/components/DetailTabContainer";
 import { PersianDatePicker, type PersianDateDraftState } from "@/shared/components/PersianDatePicker";
 import { formatPersianDate } from "@/shared/utils/date.utils";
+import InitialControlSubprocessTab from "../components/InitialControlSubprocessTab";
 import type {
   CentralControlAutomationType,
   CentralControlClass,
@@ -50,7 +53,6 @@ export type CentralControlTabKey =
   | "regulations"
   | "requirements"
   | "risks"
-  | "accountGroups"
   | "controlObjectives"
   | "documents";
 
@@ -82,6 +84,8 @@ interface Props {
   mode: CentralControlObjectMode;
   value: CentralControlDetail | null;
   initialControlGroupId?: string | null;
+  initialSubprocess?: ProcessNode;
+  allowControlGroupSelection?: boolean;
   groups: CentralControlGroupSummary[];
   activeTab: CentralControlTabKey;
   busy: boolean;
@@ -161,6 +165,8 @@ export default function CentralControlObjectPage({
   mode,
   value,
   initialControlGroupId,
+  initialSubprocess,
+  allowControlGroupSelection = false,
   groups,
   activeTab,
   busy,
@@ -176,24 +182,30 @@ export default function CentralControlObjectPage({
 }: Props) {
   const { t } = useTranslation();
   const controlScopePermissions = useControlScopePermissions();
-  const accountGroupPermissions = useControlAccountGroupPermissions();
   const riskAssignmentPermissions = useRiskControlAssignmentPermissions();
   const requirementAssignmentPermissions = useRequirementControlAssignmentPermissions();
   const objectiveAssignmentPermissions = useControlControlObjectiveAssignmentPermissions();
   const [form, setForm] = useState<FormState>(() => toForm(value, initialControlGroupId, mode === "create"));
   const [baseline, setBaseline] = useState(() => JSON.stringify(normalized(toForm(value, initialControlGroupId, mode === "create"))));
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [controlGroupPickerOpen, setControlGroupPickerOpen] = useState(false);
+  const [controlGroupSearch, setControlGroupSearch] = useState("");
+  const [subprocessDraft, setSubprocessDraft] = useState<ProcessNode | null>(null);
+  const [subprocessPickerOpen, setSubprocessPickerOpen] = useState(false);
   const [documents, setDocuments] = useState<ParentSaveDocumentDraftState>(EMPTY_PARENT_SAVE_DOCUMENT_DRAFT_STATE);
   const [dateDrafts, setDateDrafts] = useState({ validFrom: EMPTY_DATE_DRAFT, validTo: EMPTY_DATE_DRAFT });
-  const [accountGroupDraft, setAccountGroupDraft] = useState<ClassificationDraftState>(EMPTY_CLASSIFICATION_DRAFT_STATE);
   const [riskAssignmentDraft, setRiskAssignmentDraft] = useState<RiskControlAssignmentDraftState>(EMPTY_RISK_CONTROL_ASSIGNMENT_DRAFT_STATE);
   const [objectiveAssignmentDraft, setObjectiveAssignmentDraft] = useState<ControlControlObjectiveAssignmentDraftState>(EMPTY_CONTROL_CONTROL_OBJECTIVE_ASSIGNMENT_DRAFT_STATE);
   const [requirementAssignmentDraft, setRequirementAssignmentDraft] = useState<RequirementControlAssignmentDraftState>(EMPTY_REQUIREMENT_CONTROL_ASSIGNMENT_DRAFT_STATE);
   const scopeRef = useRef(mode === "create" ? "CREATE" : value?.id ?? "EMPTY");
   const readOnly = mode === "view";
+  const selectedSubprocess = initialSubprocess ?? subprocessDraft;
+  const canSelectSubprocess = mode === "create" && controlScopePermissions.create && permissions.create;
+  const showSubprocessTab = mode === "create" ? canSelectSubprocess : Boolean(value?.id && controlScopePermissions.view);
   const invalidDate = !dateDrafts.validFrom.valid || !dateDrafts.validTo.valid;
   const generalDirty = JSON.stringify(normalized(form)) !== baseline || dateDrafts.validFrom.dirty || dateDrafts.validTo.dirty;
-  const dirty = generalDirty || documents.dirty || documents.uploading || accountGroupDraft.dirty || riskAssignmentDraft.dirty || objectiveAssignmentDraft.dirty || requirementAssignmentDraft.dirty;
+  const dirty = generalDirty || documents.dirty || documents.uploading || riskAssignmentDraft.dirty || objectiveAssignmentDraft.dirty || requirementAssignmentDraft.dirty
+    || Boolean(subprocessDraft) || subprocessPickerOpen;
   const scope = mode === "create" ? "CREATE" : value?.id ?? "EMPTY";
   const allRelevanceSelected = form.controlRelevance.length === RELEVANCE_VALUES.length;
 
@@ -205,10 +217,11 @@ export default function CentralControlObjectPage({
       setBaseline(JSON.stringify(normalized(next)));
       setDocuments(EMPTY_PARENT_SAVE_DOCUMENT_DRAFT_STATE);
       setDateDrafts({ validFrom: EMPTY_DATE_DRAFT, validTo: EMPTY_DATE_DRAFT });
-      setAccountGroupDraft(EMPTY_CLASSIFICATION_DRAFT_STATE);
       setRiskAssignmentDraft(EMPTY_RISK_CONTROL_ASSIGNMENT_DRAFT_STATE);
       setObjectiveAssignmentDraft(EMPTY_CONTROL_CONTROL_OBJECTIVE_ASSIGNMENT_DRAFT_STATE);
       setRequirementAssignmentDraft(EMPTY_REQUIREMENT_CONTROL_ASSIGNMENT_DRAFT_STATE);
+      setSubprocessDraft(null);
+      setSubprocessPickerOpen(false);
       scopeRef.current = scope;
     }, 0);
     return () => window.clearTimeout(timer);
@@ -218,6 +231,8 @@ export default function CentralControlObjectPage({
 
   const change = <K extends keyof FormState>(key: K, next: FormState[K]) => setForm((current) => ({ ...current, [key]: next }));
   const selectedGroup = groups.find((group) => group.id === form.controlGroupId);
+  const controlGroupPickerTitle = t("control.group.valueHelpTitle");
+  const controlGroupSearchTerm = controlGroupSearch.trim().toLocaleLowerCase();
 
   const changeTrigger = (next: FormState["triggerType"]) => {
     setForm((current) => ({
@@ -234,14 +249,20 @@ export default function CentralControlObjectPage({
     if (!selectedGroup) { setValidationError(t("control.validation.groupRequired")); onActiveTabChange("general"); return false; }
     if (invalidDate) { setValidationError(t("control.validation.invalidDate")); return false; }
     if (form.validFrom && form.validTo && form.validFrom > form.validTo) { setValidationError(t("control.validation.invalidValidityRange")); return false; }
+    if (mode === "create" && selectedSubprocess) {
+      if (!canSelectSubprocess) {
+        setValidationError(t("common.dataAccessRequired"));
+        return false;
+      }
+      if (!intersectValidity({ validFrom: form.validFrom || null, validTo: form.validTo || null }, selectedSubprocess)) {
+        setValidationError(t("process.errors.controlValidityDisjoint"));
+        onActiveTabChange("subprocesses");
+        return false;
+      }
+    }
     if (!documents.ready || documents.invalid || documents.uploading) {
       setValidationError(t("control.validation.documentsNotReady"));
       onActiveTabChange("documents");
-      return false;
-    }
-    if (!accountGroupDraft.ready || accountGroupDraft.invalid) {
-      setValidationError(t("controlAccountGroup.validation.notReady"));
-      onActiveTabChange("accountGroups");
       return false;
     }
     if ([riskAssignmentDraft, objectiveAssignmentDraft, requirementAssignmentDraft].some(draft => !draft.ready || draft.invalid)) {
@@ -253,7 +274,7 @@ export default function CentralControlObjectPage({
   };
 
   const submit = async () => {
-    if (readOnly || !validate()) return;
+    if (readOnly || subprocessPickerOpen || !validate()) return;
     const common = {
       title: form.title.trim(),
       description: form.description.trim() || null,
@@ -275,13 +296,13 @@ export default function CentralControlObjectPage({
       validFrom: form.validFrom || null,
       validTo: form.validTo || null,
       documents: toDocumentAggregateRequest(documents),
-      accountGroupChanges: accountGroupDraft.changes,
       riskAssignments: riskAssignmentDraft.changes,
       controlObjectiveAssignments: objectiveAssignmentDraft.changes,
       requirementAssignments: requirementAssignmentDraft.changes,
     };
     const payload: CreateCentralControlCommand | UpdateCentralControlCommand = mode === "create"
-      ? { ...common, code: form.code.trim().toUpperCase() }
+      ? { ...common, code: form.code.trim().toUpperCase(),
+          initialSubprocess: selectedSubprocess ? { subprocessId: selectedSubprocess.id, version: selectedSubprocess.version } : undefined }
       : { ...common, status: form.status, version: value?.version ?? 0 };
     if (await onSubmit(payload)) {
       setBaseline(JSON.stringify(normalized(form)));
@@ -289,7 +310,9 @@ export default function CentralControlObjectPage({
     }
   };
 
-  const saveDisabled = busy || invalidDate || documents.uploading || documents.invalid || !documents.ready || !accountGroupDraft.ready || accountGroupDraft.invalid || [riskAssignmentDraft, objectiveAssignmentDraft, requirementAssignmentDraft].some(draft => !draft.ready || draft.invalid) || (!generalDirty && !documents.dirty && !accountGroupDraft.dirty && !riskAssignmentDraft.dirty && !objectiveAssignmentDraft.dirty && !requirementAssignmentDraft.dirty);
+  const saveDisabled = busy || subprocessPickerOpen || invalidDate || documents.uploading || documents.invalid || !documents.ready
+    || [riskAssignmentDraft, objectiveAssignmentDraft, requirementAssignmentDraft].some(draft => !draft.ready || draft.invalid)
+    || (!generalDirty && !documents.dirty && !riskAssignmentDraft.dirty && !objectiveAssignmentDraft.dirty && !requirementAssignmentDraft.dirty && !subprocessDraft);
 
   const selectField = <T extends string>(label: string, selectedValue: T | "", values: readonly T[], key: keyof FormState, prefix: string) => (
     <Field label={label}>{readOnly ? <Text className="objectPageValue">{(selectedValue ? t(prefix + "." + selectedValue) : "—") || "—"}</Text> : <Select value={selectedValue} disabled={readOnly || busy} onChange={(event) => change(key, readValue(event) as never)}><Option value="">{t("common.notSpecified", { defaultValue: "تعیین نشده" })}</Option>{values.map((item) => <Option key={item} value={item}>{t(`${prefix}.${item}`)}</Option>)}</Select>}</Field>
@@ -302,14 +325,15 @@ export default function CentralControlObjectPage({
 
       <DetailTabContainer onTabSelect={(event) => {
         const key = event.detail.tab.getAttribute("data-tab-key") as CentralControlTabKey | null;
-        if (key === "general" || key === "documents" || (key === "subprocesses" && value?.id && controlScopePermissions.view) || (key === "accountGroups" && accountGroupPermissions.view) || (key === "risks" && riskAssignmentPermissions.view) || (key === "requirements" && requirementAssignmentPermissions.view) || (key === "controlObjectives" && objectiveAssignmentPermissions.view)) onActiveTabChange(key);
+        if (key === "general" || key === "documents" || (key === "subprocesses" && showSubprocessTab)
+          || (key === "risks" && riskAssignmentPermissions.view) || ((key === "requirements" || key === "regulations") && requirementAssignmentPermissions.view)
+          || (key === "controlObjectives" && objectiveAssignmentPermissions.view)) onActiveTabChange(key);
       }}>
         <Tab text={t("control.tabs.general")} selected={activeTab === "general"} data-tab-key="general" />
-        <Tab text={t("control.tabs.subprocesses")} selected={activeTab === "subprocesses"} disabled={!value?.id || !controlScopePermissions.view} data-tab-key="subprocesses" />
-        <Tab text={t("control.tabs.regulations")} disabled data-tab-key="regulations" />
+        <Tab text={t("control.tabs.subprocesses")} selected={activeTab === "subprocesses"} disabled={!showSubprocessTab} data-tab-key="subprocesses" />
+        <Tab text={t("control.tabs.regulations")} selected={activeTab === "regulations"} disabled={!requirementAssignmentPermissions.view} data-tab-key="regulations" />
         <Tab text={t("control.tabs.requirements")} selected={activeTab === "requirements"} disabled={!requirementAssignmentPermissions.view} data-tab-key="requirements" />
         <Tab text={t("control.tabs.risks")} selected={activeTab === "risks"} disabled={!riskAssignmentPermissions.view} data-tab-key="risks" />
-        <Tab text={t("control.tabs.accountGroups")} selected={activeTab === "accountGroups"} disabled={!accountGroupPermissions.view} data-tab-key="accountGroups" />
         <Tab text={t("control.tabs.controlObjectives")} selected={activeTab === "controlObjectives"} disabled={!objectiveAssignmentPermissions.view} data-tab-key="controlObjectives" />
         <Tab text={t("control.tabs.documents")} selected={activeTab === "documents"} data-tab-key="documents" />
       </DetailTabContainer>
@@ -320,6 +344,12 @@ export default function CentralControlObjectPage({
       <div className="controlObjectBody">
         <div className={activeTab === "general" ? "controlTabPanel" : "controlTabPanel controlTabPanelHidden"}>
           <CatalogFormGrid className="controlFormGrid">
+            {mode === "create" && allowControlGroupSelection ? <Field label={t("control.fields.controlGroup")} required fullWidth>
+              <Input value={selectedGroup ? `${selectedGroup.code} — ${selectedGroup.title}` : ""} readonly required
+                disabled={busy} accessibleName={t("control.fields.controlGroup")}
+                icon={<Button design="Transparent" icon="value-help" disabled={busy} accessibleName={controlGroupPickerTitle}
+                  aria-haspopup="dialog" tooltip={controlGroupPickerTitle} onClick={() => setControlGroupPickerOpen(true)} />} />
+            </Field> : null}
             <Field label={t("control.fields.code")} required>{readOnly ? <Text className="objectPageValue">{(form.code) || "—"}</Text> : <Input value={form.code} readonly={mode !== "create"} disabled={busy} maxlength={64} onInput={(e) => change("code", e.target.value)} />}</Field>
             <Field label={t("control.fields.name")} required>{readOnly ? <Text className="objectPageValue">{(form.title) || "—"}</Text> : <Input value={form.title} readonly={readOnly} disabled={busy} maxlength={255} onInput={(e) => change("title", e.target.value)} />}</Field>
 
@@ -387,21 +417,38 @@ export default function CentralControlObjectPage({
         </div>
 
         <div className={activeTab === "subprocesses" ? "controlTabPanel" : "controlTabPanel controlTabPanelHidden"}>
-          {value?.id ? <ControlSubprocessScopesTab controlId={value.id} /> : null}
-        </div>
-
-        <div className={activeTab === "accountGroups" ? "controlTabPanel" : "controlTabPanel controlTabPanelHidden"}>
-          {accountGroupPermissions.view ? <ControlAccountGroupsTab canonicalRows={value?.relations?.accountGroupClassifications} controlId={value?.id ?? null} readOnly={readOnly} busy={busy} onDraftStateChange={setAccountGroupDraft} /> : null}
+          {canSelectSubprocess ? <InitialControlSubprocessTab selection={selectedSubprocess} editable={!initialSubprocess} busy={busy}
+            pickerOpen={subprocessPickerOpen} onChange={next => { setSubprocessDraft(next); setValidationError(null); }}
+            onPickerOpenChange={setSubprocessPickerOpen} />
+            : value?.id && showSubprocessTab ? <ControlSubprocessScopesTab controlId={value.id} /> : null}
         </div>
 
         <div className={activeTab === "risks" ? "controlTabPanel" : "controlTabPanel controlTabPanelHidden"}>{riskAssignmentPermissions.view ? <ControlRiskTemplateAssignmentsTab canonicalRows={value?.relations?.riskAssignments} controlId={value?.id ?? null} readOnly={readOnly} busy={busy} onDraftStateChange={setRiskAssignmentDraft} /> : null}</div>
-        <div className={activeTab === "requirements" ? "controlTabPanel" : "controlTabPanel controlTabPanelHidden"}>{requirementAssignmentPermissions.view ? <ControlRequirementAssignmentsTab canonicalRows={value?.relations?.requirementAssignments} controlId={value?.id ?? null} readOnly={readOnly} busy={busy} onDraftStateChange={setRequirementAssignmentDraft} /> : null}</div>
+        <div className={activeTab === "requirements" || activeTab === "regulations" ? "controlTabPanel" : "controlTabPanel controlTabPanelHidden"}>
+          {requirementAssignmentPermissions.view ? <ControlRequirementAssignmentsTab canonicalRows={value?.relations?.requirementAssignments}
+            controlId={value?.id ?? null} readOnly={readOnly} busy={busy} showRegulations={activeTab === "regulations"}
+            onDraftStateChange={setRequirementAssignmentDraft} /> : null}
+        </div>
         <div className={activeTab === "controlObjectives" ? "controlTabPanel" : "controlTabPanel controlTabPanelHidden"}>{objectiveAssignmentPermissions.view ? <ControlControlObjectiveAssignmentsTab canonicalRows={value?.relations?.controlObjectiveAssignments} controlId={value?.id ?? null} readOnly={readOnly} busy={busy} onDraftStateChange={setObjectiveAssignmentDraft} /> : null}</div>
 
         <div className={activeTab === "documents" ? "controlTabPanel" : "controlTabPanel controlTabPanelHidden"}>
           <DocumentManager targetType="CENTRAL_CONTROL" targetId={value?.id ?? null} readOnly={readOnly || !permissions.documentUpload} showActions={!readOnly && permissions.documentUpload} busy={busy} persistenceMode="PARENT_SAVE" aggregateError={documentError} onDraftStateChange={setDocuments} title={t("control.tabs.documents")} />
         </div>
       </div>
+
+      {controlGroupPickerOpen ? <SelectDialog open headerText={controlGroupPickerTitle} selectionMode="Single"
+        listProps={{ noDataText: t("common.noData") }}
+        onSearchInput={(event) => setControlGroupSearch(event.detail.value)}
+        onSearchReset={() => setControlGroupSearch("")}
+        onConfirm={(event) => {
+          const groupId = event.detail.selectedItems[0]?.dataset.controlGroupId;
+          if (groupId && groups.some((group) => group.id === groupId)) change("controlGroupId", groupId);
+        }}
+        onClose={() => setControlGroupPickerOpen(false)}>
+        {groups.filter((group) => `${group.code} ${group.title}`.toLocaleLowerCase().includes(controlGroupSearchTerm))
+          .map((group) => <ListItemStandard key={group.id} data-control-group-id={group.id}
+            description={group.code} selected={group.id === form.controlGroupId}>{group.title}</ListItemStandard>)}
+      </SelectDialog> : null}
 
       <DialogFooter>
         {mode === "view" ? <>

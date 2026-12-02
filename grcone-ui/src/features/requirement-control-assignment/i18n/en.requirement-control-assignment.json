@@ -65,7 +65,9 @@
     },
     "title": "Requirements",
     "inverse": {
-      "title": "Controls"
+      "title": "Controls",
+      "select": "Select Controls",
+      "inactive": "Activate the requirement or clear the selected controls before saving."
     }
   }
 }

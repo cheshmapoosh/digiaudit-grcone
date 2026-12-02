@@ -34,22 +34,23 @@
 
 .policySummaryPanel {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
   gap: 1rem;
   min-height: 100%;
 }
 
 .policySummaryGrid {
   display: grid;
-  gap: 0.875rem;
+  gap: 0.75rem;
   align-content: start;
+  min-height: 18rem;
   padding: 1rem;
 }
 
 .policySummaryRow {
   display: grid;
-  grid-template-columns: 10rem minmax(0, 1fr);
-  gap: 0.75rem;
+  grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr);
+  gap: 0.5rem;
   align-items: start;
   min-width: 0;
 }
@@ -159,10 +160,6 @@
 
 @media (max-width: 900px) {
   .policyObjectHeaderGrid {
-    grid-template-columns: 1fr;
-  }
-
-  .policySummaryRow {
     grid-template-columns: 1fr;
   }
 

@@ -8,19 +8,16 @@ import com.digiaudit.grcone.modules.document.api.dto.DocumentAggregateBatchReque
 import com.digiaudit.grcone.modules.document.api.dto.DocumentCommandResponse;
 import com.digiaudit.grcone.modules.document.application.DocumentCommandService;
 import com.digiaudit.grcone.modules.document.domain.DocumentLinkTargetType;
-import com.digiaudit.grcone.modules.masterdata.catalog.accountgroup.domain.entity.CentralAccountGroupEntity;
-import com.digiaudit.grcone.modules.masterdata.catalog.accountgroup.api.dto.CentralAccountGroupDtos.ControlLifecycleChange;
 import com.digiaudit.grcone.modules.masterdata.catalog.control.api.dto.CreateCentralControlRequest;
 import com.digiaudit.grcone.modules.masterdata.catalog.control.api.dto.UpdateCentralControlRequest;
 import com.digiaudit.grcone.modules.masterdata.catalog.control.domain.entity.CentralControlEntity;
 import com.digiaudit.grcone.modules.masterdata.catalog.control.domain.enums.CentralControlTriggerType;
 import com.digiaudit.grcone.modules.masterdata.catalog.control.domain.repository.CentralControlGroupRepository;
 import com.digiaudit.grcone.modules.masterdata.catalog.control.domain.repository.CentralControlRepository;
+import com.digiaudit.grcone.modules.masterdata.catalog.regulation.api.dto.CentralRegulationDtos.RequirementControlSelection;
+import com.digiaudit.grcone.modules.masterdata.catalog.regulation.domain.entity.CentralRegulationRequirementEntity;
 import com.digiaudit.grcone.modules.masterdata.process.application.ProcessService;
-import com.digiaudit.grcone.modules.masterdata.classification.controlaccountgroup.api.dto.CentralControlAccountGroupResponse;
-import com.digiaudit.grcone.modules.masterdata.classification.controlaccountgroup.api.dto.AccountGroupControlSelection;
-import com.digiaudit.grcone.modules.masterdata.classification.controlaccountgroup.api.dto.CentralControlAggregateMutationResponse;
-import com.digiaudit.grcone.modules.masterdata.classification.controlaccountgroup.application.CentralControlAccountGroupAggregateService;
+import com.digiaudit.grcone.modules.masterdata.catalog.control.api.dto.CentralControlAggregateMutationResponse;
 import com.digiaudit.grcone.modules.masterdata.catalog.shared.application.CatalogCommandSupport;
 import com.digiaudit.grcone.modules.masterdata.revision.application.*;
 import com.digiaudit.grcone.modules.masterdata.revision.domain.RevisionContentResult;
@@ -38,7 +35,6 @@ import com.digiaudit.grcone.modules.masterdata.catalog.risk.api.dto.UpdateCentra
 import com.digiaudit.grcone.modules.masterdata.catalog.risk.api.dto.UpdateCentralRiskTemplateRequest.ControlChange;
 import com.digiaudit.grcone.modules.masterdata.assignment.riskcontrol.api.dto.CentralRiskControlAssignmentResponse;
 import com.digiaudit.grcone.modules.masterdata.assignment.controlcontrolobjective.application.CentralControlControlObjectiveAssignmentAggregateService;
-import com.digiaudit.grcone.modules.masterdata.assignment.controlcontrolobjective.api.dto.CentralControlControlObjectiveAssignmentChangeRequest;
 import com.digiaudit.grcone.modules.masterdata.assignment.controlcontrolobjective.api.dto.CentralControlControlObjectiveAssignmentResponse;
 import com.digiaudit.grcone.modules.masterdata.assignment.requirementcontrol.application.CentralRequirementControlAssignmentAggregateService;
 import com.digiaudit.grcone.modules.masterdata.assignment.requirementcontrol.api.dto.CentralRequirementControlAssignmentChangeRequest;
@@ -52,7 +48,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.HashMap;
 import java.util.TreeSet;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -78,7 +73,6 @@ public class CentralControlCommandService {
   private final CentralRequirementControlAssignmentAggregateService requirementAssignments;
   private final Clock clock;
   private final CentralControlMapper mapper;
-  private final CentralControlAccountGroupAggregateService accountGroupClassifications;
   private final MasterDataAuthorizationService authorization;
   private final RevisionMutationGuard mutationGuard;
   private final ProcessService processes;
@@ -91,7 +85,6 @@ public class CentralControlCommandService {
       DocumentCommandService documentCommandService,
       CatalogCommandSupport support,
       MasterDataStructuralDependencyChecker dependencyChecker,
-      CentralControlAccountGroupAggregateService accountGroupClassifications,
       MasterDataAuthorizationService authorization,
       RevisionMutationGuard mutationGuard,
       CentralRiskControlAssignmentAggregateService riskAssignments,
@@ -106,7 +99,6 @@ public class CentralControlCommandService {
     this.documentCommandService = documentCommandService;
     this.support = support;
     this.dependencyChecker = dependencyChecker;
-    this.accountGroupClassifications = accountGroupClassifications;
     this.authorization = authorization;
     this.mutationGuard = mutationGuard;
     this.riskAssignments = riskAssignments;
@@ -115,64 +107,6 @@ public class CentralControlCommandService {
     this.processes = processes;
     this.clock = clock;
     this.mapper = mapper;
-  }
-
-  @Transactional(propagation = Propagation.MANDATORY)
-  public List<AccountGroupControlChange> lockAccountGroupChanges(RevisionExecutionContext context,
-      List<AccountGroupControlSelection> selections, List<ControlLifecycleChange> changes) {
-    if ((selections == null || selections.isEmpty()) && (changes == null || changes.isEmpty())) return List.of();
-    mutationGuard.requireHierarchyGuard(context, MasterDataHierarchyKey.ACCOUNT_GROUP);
-    mutationGuard.requireHierarchyGuard(context, MasterDataHierarchyKey.CONTROL);
-    authorization.requireManageWithReference("CONTROL", "REFERENCE");
-    Map<UUID, Long> versions = new HashMap<>();
-    for (AccountGroupControlSelection selection : selections == null ? List.<AccountGroupControlSelection>of() : selections) {
-      long version = support.requireVersion(selection.version());
-      if (versions.putIfAbsent(selection.controlId(), version) != null) {
-        throw duplicateAccountGroupChange();
-      }
-    }
-    Map<UUID, ControlLifecycleChange> lifecycle = new HashMap<>();
-    for (ControlLifecycleChange change : changes == null ? List.<ControlLifecycleChange>of() : changes) {
-      if (versions.containsKey(change.controlId()) || lifecycle.putIfAbsent(change.controlId(), change) != null) {
-        throw duplicateAccountGroupChange();
-      }
-    }
-    var ids = new TreeSet<>(versions.keySet());
-    ids.addAll(lifecycle.keySet());
-    List<AccountGroupControlChange> locked = new ArrayList<>();
-    for (UUID id : ids) {
-      CentralControlEntity control = repository.lockById(id).orElseThrow(() ->
-          new NotFoundException("CONTROL_ACCOUNT_GROUP_ENDPOINT_NOT_FOUND",
-              "error.masterdata.controlAccountGroup.endpointNotFound", "Control not found", id));
-      if (versions.containsKey(id)) support.assertVersion(control, versions.get(id));
-      locked.add(new AccountGroupControlChange(control, lifecycle.get(id)));
-    }
-    return locked;
-  }
-
-  private UnprocessableEntityException duplicateAccountGroupChange() {
-    return new UnprocessableEntityException("CONTROL_ACCOUNT_GROUP_CHANGE_INVALID",
-        "error.masterdata.controlAccountGroup.invalidChange", "Duplicate Control in Account Group changes");
-  }
-
-  public record AccountGroupControlChange(CentralControlEntity control, ControlLifecycleChange lifecycle) {}
-
-  @Transactional(propagation = Propagation.MANDATORY)
-  public List<RevisionContentResult> applyAccountGroupChanges(RevisionExecutionContext context,
-      CentralAccountGroupEntity group, List<AccountGroupControlChange> changes) {
-    List<RevisionContentResult> contents = new ArrayList<>();
-    for (AccountGroupControlChange change : changes) {
-      CentralControlEntity control = change.control();
-      long version = control.getVersion();
-      JsonNode before = snapshot(control);
-      RevisionContentResult classification =
-          accountGroupClassifications.changeFromAccountGroup(context, control, group, change.lifecycle());
-      control.accountGroupClassificationsChanged(actorProvider.currentActorId(), Instant.now(clock));
-      CentralControlEntity saved = repository.saveAndFlush(control);
-      contents.addAll(completed(context, saved, RevisionOperationType.UPDATE, version, before).contentResults());
-      contents.add(classification);
-    }
-    return contents;
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -216,10 +150,53 @@ public class CentralControlCommandService {
               change.assignmentId(), change.version(), null, null, null));
       long version = target.getVersion();
       JsonNode before = snapshot(target);
-      target.riskAssignmentsChanged(actorProvider.currentActorId(), Instant.now(clock));
+      target.referenceAssignmentsChanged(actorProvider.currentActorId(), Instant.now(clock));
       var saved = repository.saveAndFlush(target);
       contents.addAll(completed(context, saved, RevisionOperationType.UPDATE, version, before).contentResults());
       contents.addAll(riskAssignments.applyChanges(prepared, saved));
+    }
+    return contents;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<CentralControlEntity> lockRequirementControls(
+      RevisionExecutionContext context, List<RequirementControlSelection> selections) {
+    if (selections == null || selections.isEmpty()) return List.of();
+    mutationGuard.requireHierarchyGuard(context, MasterDataHierarchyKey.CONTROL);
+    mutationGuard.requireHierarchyGuard(context, MasterDataHierarchyKey.REGULATION);
+    authorization.requireManageWithReference("CONTROL", "GOVERNANCE");
+    authorization.requireManageWithReference("GOVERNANCE", "CONTROL");
+    var versions = new TreeMap<UUID, Long>();
+    for (var selection : selections) {
+      long version = support.requireVersion(selection.version());
+      if (versions.putIfAbsent(selection.controlId(), version) != null) {
+        throw new UnprocessableEntityException("REQUIREMENT_CONTROL_ASSIGNMENT_CHANGE_INVALID",
+            "error.masterdata.centralAssignment.invalidChange", "Duplicate Control selection");
+      }
+    }
+    List<CentralControlEntity> locked = new ArrayList<>();
+    for (var entry : versions.entrySet()) {
+      var control = lock(entry.getKey());
+      control.requireNotDeleted();
+      support.assertVersion(control, entry.getValue());
+      locked.add(control);
+    }
+    return locked;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<RevisionContentResult> applyRequirementControls(
+      RevisionExecutionContext context, CentralRegulationRequirementEntity requirement,
+      List<CentralControlEntity> controls) {
+    List<RevisionContentResult> contents = new ArrayList<>();
+    for (var control : controls) {
+      var prepared = requirementAssignments.prepareFromRequirement(context, control, requirement);
+      long version = control.getVersion();
+      JsonNode before = snapshot(control);
+      control.referenceAssignmentsChanged(actorProvider.currentActorId(), Instant.now(clock));
+      var saved = repository.saveAndFlush(control);
+      contents.addAll(completed(context, saved, RevisionOperationType.UPDATE, version, before).contentResults());
+      contents.addAll(requirementAssignments.applyChanges(prepared, saved));
     }
     return contents;
   }
@@ -240,7 +217,6 @@ public class CentralControlCommandService {
     AtomicReference<List<CentralRiskControlAssignmentResponse>> canonicalRiskAssignments = new AtomicReference<>(List.of());
     AtomicReference<List<CentralControlControlObjectiveAssignmentResponse>> canonicalControlObjectiveAssignments = new AtomicReference<>(List.of());
     AtomicReference<List<CentralRequirementControlAssignmentResponse>> canonicalRequirementAssignments = new AtomicReference<>(List.of());
-    AtomicReference<List<CentralControlAccountGroupResponse>> canonicalClassifications = new AtomicReference<>(List.of());
 
     try {
       RevisionExecutionResult result =
@@ -354,8 +330,6 @@ public class CentralControlCommandService {
                   }
                 }
 
-                CentralControlAccountGroupAggregateService.PreparedChanges preparedClassifications =
-                    accountGroupClassifications.prepare(context, entity, MasterDataLifecycleStatus.ACTIVE, request.accountGroupChanges());
                 CentralRiskControlAssignmentAggregateService.PreparedChanges preparedRiskAssignments =
                     riskAssignments.prepare(context, entity, MasterDataLifecycleStatus.ACTIVE, request.riskAssignments());
                 CentralControlControlObjectiveAssignmentAggregateService.PreparedChanges preparedControlObjectiveAssignments =
@@ -374,18 +348,15 @@ public class CentralControlCommandService {
                         DocumentLinkTargetType.CENTRAL_CONTROL,
                         saved.getId(),
                         "MD_CONTROL_MANAGE"));
-                CentralControlAccountGroupAggregateService.ApplyResult classificationResult =
-                    accountGroupClassifications.apply(preparedClassifications, saved);
-                canonicalClassifications.set(classificationResult.canonicalRows());
                 CentralRiskControlAssignmentAggregateService.ApplyResult riskAssignmentsResult = riskAssignments.apply(preparedRiskAssignments, saved);
                 canonicalRiskAssignments.set(riskAssignmentsResult.canonicalRows());
                 CentralControlControlObjectiveAssignmentAggregateService.ApplyResult controlObjectiveAssignmentsResult = controlObjectiveAssignments.apply(preparedControlObjectiveAssignments, saved);
                 canonicalControlObjectiveAssignments.set(controlObjectiveAssignmentsResult.canonicalRows());
                 CentralRequirementControlAssignmentAggregateService.ApplyResult requirementAssignmentsResult = requirementAssignments.apply(preparedRequirementAssignments, saved);
                 canonicalRequirementAssignments.set(requirementAssignmentsResult.canonicalRows());
-                return combine(context, completed(context, saved, operationType, expectedVersion, before), classificationResult.revisionContents(), riskAssignmentsResult.revisionContents(), controlObjectiveAssignmentsResult.revisionContents(), requirementAssignmentsResult.revisionContents(), subprocessContents);
+                return combine(context, completed(context, saved, operationType, expectedVersion, before), riskAssignmentsResult.revisionContents(), controlObjectiveAssignmentsResult.revisionContents(), requirementAssignmentsResult.revisionContents(), subprocessContents);
               });
-      return aggregateResponse(result, documents.get(), canonicalClassifications.get(), canonicalRiskAssignments.get(), canonicalControlObjectiveAssignments.get(), canonicalRequirementAssignments.get(), canonicalEntity.get());
+      return aggregateResponse(result, documents.get(), canonicalRiskAssignments.get(), canonicalControlObjectiveAssignments.get(), canonicalRequirementAssignments.get(), canonicalEntity.get());
     } catch (DataIntegrityViolationException exception) {
       throw support.translateBusinessKeyViolation(exception, "UK_CENTRAL_CONTROL_CODE", code);
     }
@@ -404,11 +375,10 @@ public class CentralControlCommandService {
     AtomicReference<List<CentralRiskControlAssignmentResponse>> canonicalRiskAssignments = new AtomicReference<>(List.of());
     AtomicReference<List<CentralControlControlObjectiveAssignmentResponse>> canonicalControlObjectiveAssignments = new AtomicReference<>(List.of());
     AtomicReference<List<CentralRequirementControlAssignmentResponse>> canonicalRequirementAssignments = new AtomicReference<>(List.of());
-    AtomicReference<List<CentralControlAccountGroupResponse>> canonicalClassifications = new AtomicReference<>(List.of());
 
     RevisionExecutionResult result =
         revisionCoordinator.executeStructural(
-            requiredGuards(request.accountGroupChanges(), request.riskAssignments(), request.controlObjectiveAssignments(), request.requirementAssignments()),
+            requiredGuards(request.riskAssignments(), request.requirementAssignments()),
             RevisionRequest.central(
                 "Update central control " + id, "Central Control definition update", null),
             context -> {
@@ -420,8 +390,6 @@ public class CentralControlCommandService {
               lockAssignmentEndpoints(context, request);
               validateControlGroup(request.controlGroupId());
               JsonNode before = snapshot(entity);
-              CentralControlAccountGroupAggregateService.PreparedChanges preparedClassifications =
-                  accountGroupClassifications.prepare(context, entity, requestedStatus, request.accountGroupChanges());
               CentralRiskControlAssignmentAggregateService.PreparedChanges preparedRiskAssignments =
                   riskAssignments.prepare(context, entity, requestedStatus, request.riskAssignments());
               CentralControlControlObjectiveAssignmentAggregateService.PreparedChanges preparedControlObjectiveAssignments =
@@ -429,7 +397,7 @@ public class CentralControlCommandService {
               CentralRequirementControlAssignmentAggregateService.PreparedChanges preparedRequirementAssignments =
                   requirementAssignments.prepare(context, entity, requestedStatus, request.requirementAssignments());
               if (sameDefinition(entity, title, description, eventDescription, requestedStatus, request)
-                  && isEmpty(request.documents()) && isEmpty(request.accountGroupChanges()) && !preparedRiskAssignments.changed() && !preparedControlObjectiveAssignments.changed() && !preparedRequirementAssignments.changed()) {
+                  && isEmpty(request.documents()) && !preparedRiskAssignments.changed() && !preparedControlObjectiveAssignments.changed() && !preparedRequirementAssignments.changed()) {
                 throw new UnprocessableEntityException(
                     "NO_CHANGE", "error.masterdata.v2.noChange", "The command contains no change");
               }
@@ -470,18 +438,15 @@ public class CentralControlCommandService {
                       DocumentLinkTargetType.CENTRAL_CONTROL,
                       saved.getId(),
                       "MD_CONTROL_MANAGE"));
-              CentralControlAccountGroupAggregateService.ApplyResult classificationResult =
-                  accountGroupClassifications.apply(preparedClassifications, saved);
-              canonicalClassifications.set(classificationResult.canonicalRows());
               CentralRiskControlAssignmentAggregateService.ApplyResult riskAssignmentsResult = riskAssignments.apply(preparedRiskAssignments, saved);
               canonicalRiskAssignments.set(riskAssignmentsResult.canonicalRows());
               CentralControlControlObjectiveAssignmentAggregateService.ApplyResult controlObjectiveAssignmentsResult = controlObjectiveAssignments.apply(preparedControlObjectiveAssignments, saved);
               canonicalControlObjectiveAssignments.set(controlObjectiveAssignmentsResult.canonicalRows());
               CentralRequirementControlAssignmentAggregateService.ApplyResult requirementAssignmentsResult = requirementAssignments.apply(preparedRequirementAssignments, saved);
               canonicalRequirementAssignments.set(requirementAssignmentsResult.canonicalRows());
-              return combine(context, completed(context, saved, RevisionOperationType.UPDATE, expectedVersion, before), classificationResult.revisionContents(), riskAssignmentsResult.revisionContents(), controlObjectiveAssignmentsResult.revisionContents(), requirementAssignmentsResult.revisionContents());
+              return combine(context, completed(context, saved, RevisionOperationType.UPDATE, expectedVersion, before), riskAssignmentsResult.revisionContents(), controlObjectiveAssignmentsResult.revisionContents(), requirementAssignmentsResult.revisionContents());
             });
-    return aggregateResponse(result, documents.get(), canonicalClassifications.get(), canonicalRiskAssignments.get(), canonicalControlObjectiveAssignments.get(), canonicalRequirementAssignments.get(), canonicalEntity.get());
+    return aggregateResponse(result, documents.get(), canonicalRiskAssignments.get(), canonicalControlObjectiveAssignments.get(), canonicalRequirementAssignments.get(), canonicalEntity.get());
   }
 
   public MasterDataRevisionMutationResponse activate(UUID id, Long version) {
@@ -577,20 +542,17 @@ public class CentralControlCommandService {
     }
   }
 
-  private List<MasterDataHierarchyKey> requiredGuards(List<?> classifications, List<CentralRiskControlAssignmentChangeRequest> riskAssignments, List<CentralControlControlObjectiveAssignmentChangeRequest> controlObjectiveAssignments, List<CentralRequirementControlAssignmentChangeRequest> requirementAssignments) {
+  private List<MasterDataHierarchyKey> requiredGuards(List<CentralRiskControlAssignmentChangeRequest> riskAssignments, List<CentralRequirementControlAssignmentChangeRequest> requirementAssignments) {
     var keys = new java.util.TreeSet<MasterDataHierarchyKey>(java.util.Comparator.comparing(Enum::name));
     keys.add(MasterDataHierarchyKey.CONTROL);
-    if (!isEmpty(classifications)) keys.add(MasterDataHierarchyKey.ACCOUNT_GROUP);
-    if (!isEmpty(riskAssignments)) keys.addAll(List.of(MasterDataHierarchyKey.CONTROL, MasterDataHierarchyKey.RISK));
-    if (!isEmpty(controlObjectiveAssignments)) keys.addAll(List.of(MasterDataHierarchyKey.CONTROL));
-    if (!isEmpty(requirementAssignments)) keys.addAll(List.of(MasterDataHierarchyKey.CONTROL, MasterDataHierarchyKey.REGULATION));
+    if (!isEmpty(riskAssignments)) keys.add(MasterDataHierarchyKey.RISK);
+    if (!isEmpty(requirementAssignments)) keys.add(MasterDataHierarchyKey.REGULATION);
     return List.copyOf(keys);
   }
 
   private List<MasterDataHierarchyKey> createGuards(CreateCentralControlRequest request) {
     var keys = new java.util.TreeSet<MasterDataHierarchyKey>(java.util.Comparator.comparing(Enum::name));
-    keys.addAll(requiredGuards(request.accountGroupChanges(), request.riskAssignments(),
-        request.controlObjectiveAssignments(), request.requirementAssignments()));
+    keys.addAll(requiredGuards(request.riskAssignments(), request.requirementAssignments()));
     if (request.initialSubprocess() != null) keys.add(MasterDataHierarchyKey.PROCESS);
     return List.copyOf(keys);
   }
@@ -604,12 +566,12 @@ public class CentralControlCommandService {
   }
 
   private CentralControlAggregateMutationResponse aggregateResponse(RevisionExecutionResult result,
-      List<DocumentCommandResponse> documents, List<CentralControlAccountGroupResponse> classifications,
+      List<DocumentCommandResponse> documents,
       List<CentralRiskControlAssignmentResponse> riskAssignments,
       List<CentralControlControlObjectiveAssignmentResponse> controlObjectiveAssignments,
       List<CentralRequirementControlAssignmentResponse> requirementAssignments, CentralControlResponse entity) {
     var primary = result.primaryResult();
-    return new CentralControlAggregateMutationResponse(primary.entityId(), primary.revisionId(), primary.version(), documents, classifications, riskAssignments, controlObjectiveAssignments, requirementAssignments, entity);
+    return new CentralControlAggregateMutationResponse(primary.entityId(), primary.revisionId(), primary.version(), documents, riskAssignments, controlObjectiveAssignments, requirementAssignments, entity);
   }
 
   private RevisionOperationResult completed(

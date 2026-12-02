@@ -137,7 +137,7 @@ export default function CentralRegulationsPage() {
   const { blocker } = useUnsavedChangesGuard(dirty);
 
   const mapError = useCallback(
-    (error: unknown, fallbackKey: string) => {
+    (error: unknown, fallbackKey: string, type?: CentralRegulationNodeType) => {
       const candidate = error as { code?: string; message?: string } | null;
       const code = candidate?.code ?? candidate?.message;
       switch (code) {
@@ -146,7 +146,13 @@ export default function CentralRegulationsPage() {
       case "PROFILE_READ_ONLY":
       case "PROFILE_ACCESS_DENIED": return t("regulation.errors.profileReadOnly");
       case "DUPLICATE_BUSINESS_KEY":
-          return t("regulation.errors.duplicateCode");
+          return t(type === "GROUP" ? "regulation.errors.duplicateGroupCode" : "regulation.errors.duplicateCode");
+        case "DUPLICATE_RELATION":
+          return t("requirementControlAssignment.errors.duplicate");
+        case "REQUIREMENT_CONTROL_ASSIGNMENT_ENDPOINT_NOT_ACTIVE":
+          return t("requirementControlAssignment.errors.endpointInactive");
+        case "REQUIREMENT_CONTROL_ASSIGNMENT_CHANGE_INVALID":
+          return t("requirementControlAssignment.errors.invalidChange");
         case "INVALID_REQUIREMENT_DRAFT":
           return t("regulation.requirements.invalidDraft");
         case "MASTER_DATA_NOT_FOUND":
@@ -404,7 +410,11 @@ export default function CentralRegulationsPage() {
             if (modalType === "REGULATION") {
               const result = await centralRegulationApi.updateRegulation(current.id, { ...command, parentChange: { regulationGroupId: draft.parentId }, requirementChanges: draft.requirementChanges });
               detail = result.entity; changedRequirements = result.requirements ?? [];
-            } else detail = (await centralRegulationApi.updateRequirement(current.id, { ...command, parentChange: { regulationId: draft.parentId } })).entity;
+            } else detail = (await centralRegulationApi.updateRequirement(current.id, {
+              ...command,
+              parentChange: { regulationId: draft.parentId },
+              controlsToAdd: draft.controlsToAdd.length ? draft.controlsToAdd : undefined,
+            })).entity;
           }
         }
         setDirty(false);
@@ -423,6 +433,10 @@ export default function CentralRegulationsPage() {
         setModalMode("view");
         return true;
       } catch (error) {
+        const code = (error as { code?: string } | null)?.code;
+        if (code === "DUPLICATE_RELATION" || code?.startsWith("REQUIREMENT_CONTROL_ASSIGNMENT_")) {
+          setActiveTab("controls");
+        }
         setDocumentError(toDocumentAggregateDraftError(error));
         setObjectError(
           mapError(
@@ -430,6 +444,7 @@ export default function CentralRegulationsPage() {
             modalMode === "create"
               ? "regulation.errors.create"
               : "regulation.errors.update",
+            modalType,
           ),
         );
         return false;

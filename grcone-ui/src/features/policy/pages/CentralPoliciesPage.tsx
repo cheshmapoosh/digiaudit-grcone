@@ -7,6 +7,7 @@ import "@ui5/webcomponents-fiori/dist/FlexibleColumnLayout.js";
 
 import { useCatalogActionPermissions } from "@/features/central-catalog/security/catalogPermissions";
 import { toDocumentAggregateDraftError, type DocumentAggregateDraftError } from "@/features/document";
+import { CatalogActionButton } from "@/shared/components/CatalogActionButton";
 import { DeleteConfirmDialog } from "@/shared/components/DeleteConfirmDialog";
 import { ModalDialogHeader } from "@/shared/components/ModalDialogHeader";
 import { useUnsavedChangesGuard } from "@/shared/hooks/useUnsavedChangesGuard";
@@ -110,6 +111,7 @@ export default function CentralPoliciesPage() {
   const [modalValue, setModalValue] = useState<CentralPolicyAnyDetail | null>(null);
   const [modalParentId, setModalParentId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<CentralPolicyTabKey>("general");
+  const [viewDetailAttempt, setViewDetailAttempt] = useState(0);
   const [deleteCandidate, setDeleteCandidate] = useState<CentralPolicyTreeNode | null>(null);
   const [leaveConfirmationOpen, setLeaveConfirmationOpen] = useState(false);
   const listGeneration = useRef(0);
@@ -205,7 +207,7 @@ export default function CentralPoliciesPage() {
   const fetchDetail = useCallback((type: CentralPolicyNodeType, id: string) =>
     type === "GROUP" ? centralPolicyApi.group(id) : centralPolicyApi.policy(id), []);
 
-  const loadDetail = useCallback(async (node: CentralPolicyTreeNode) => {
+  const loadDetail = useCallback(async (node: CentralPolicyTreeNode, reportError = setPageError) => {
     const request = ++detailGeneration.current;
     setBusy(true);
     try {
@@ -215,13 +217,27 @@ export default function CentralPoliciesPage() {
       return detail;
     } catch (error) {
       if (request === detailGeneration.current) {
-        setPageError(mapError(error, t("policy.errors.loadDetail", { defaultValue: "خطا در بارگذاری جزئیات سیاست." })));
+        reportError(mapError(error, t("policy.errors.loadDetail", { defaultValue: "خطا در بارگذاری جزئیات سیاست." })));
       }
       return null;
     } finally {
       if (request === detailGeneration.current) setBusy(false);
     }
   }, [fetchDetail, mapError, t]);
+
+  const pendingViewNode = modalOpen && modalMode === "view" && !modalValue ? selectedNode : null;
+  useEffect(() => {
+    if (!pendingViewNode) return;
+    let active = true;
+    void loadDetail(pendingViewNode, message => {
+      if (active) setObjectError(message);
+    }).then(detail => {
+      if (!active || !detail) return;
+      setModalValue(detail);
+      setSelectedDetail(detail);
+    });
+    return () => { active = false; };
+  }, [loadDetail, pendingViewNode, viewDetailAttempt]);
 
   useEffect(() => {
     void loadRows();
@@ -246,6 +262,17 @@ export default function CentralPoliciesPage() {
     });
   }, [loadDetail, requestLeave, selectedDetail?.id, selectedNode]);
 
+  const openPolicyView = useCallback((node: CentralPolicyTreeNode, detail: CentralPolicyAnyDetail | null) => {
+    setModalType(node.type);
+    setModalParentId(node.parentId);
+    setModalValue(detail);
+    setModalMode("view");
+    setActiveTab("general");
+    setObjectError(null);
+    setDocumentError(null);
+    setModalOpen(true);
+  }, []);
+
   useEffect(() => {
     if (!linkedId || openedLinkedId.current === linkedId) return;
     const row = policies.find(item => item.id === linkedId); if (!row) return;
@@ -253,13 +280,10 @@ export default function CentralPoliciesPage() {
     requestLeave(() => {
       const node: CentralPolicyTreeNode = { ...row, type: "POLICY", parentId: row.policyGroupId, children: [] };
       setSelectedNode(node); setExpansionAnchorId(node.id);
-      void loadDetail(node).then(detail => {
-        if (!detail) return;
-        setSelectedDetail(detail); setModalValue(detail); setModalType("POLICY");
-        setModalParentId(row.policyGroupId); setModalMode("view"); setActiveTab("general"); setModalOpen(true);
-      });
+      setSelectedDetail(null);
+      openPolicyView(node, null);
     });
-  }, [linkedId, loadDetail, policies, requestLeave]);
+  }, [linkedId, openPolicyView, policies, requestLeave]);
 
   const allowedCreateTypes = useMemo<CentralPolicyNodeType[]>(() => {
     if (!selectedNode) return ["GROUP"];
@@ -291,18 +315,9 @@ export default function CentralPoliciesPage() {
   }, [requestLeave, selectedNode]);
 
   const showSelected = useCallback(() => {
-    if (!selectedNode || !selectedDetail) return;
-    requestLeave(() => {
-      setModalType(selectedNode.type);
-      setModalParentId(selectedNode.parentId);
-      setModalValue(selectedDetail);
-      setModalMode("view");
-      setActiveTab("general");
-      setObjectError(null);
-      setDocumentError(null);
-      setModalOpen(true);
-    });
-  }, [requestLeave, selectedDetail, selectedNode]);
+    if (!selectedNode) return;
+    requestLeave(() => openPolicyView(selectedNode, selectedDetail?.id === selectedNode.id ? selectedDetail : null));
+  }, [openPolicyView, requestLeave, selectedDetail, selectedNode]);
 
   const editSelected = useCallback(() => {
     if (!selectedNode || !selectedDetail) return;
@@ -582,13 +597,15 @@ export default function CentralPoliciesPage() {
               onActiveTabChange={setActiveTab}
               onDirtyChange={setDirty}
             />
-          ) : busy ? (
-            <BusyIndicator active delay={0} />
-          ) : (
-            <MessageStrip design="Information" hideCloseButton>
-              {t("policy.errors.notFound", { defaultValue: "آیتم موردنظر یافت نشد." })}
+          ) : pendingViewNode && objectError ? (
+            <MessageStrip design="Negative" hideCloseButton>
+              {objectError}{" "}
+              <CatalogActionButton onClick={() => {
+                setObjectError(null);
+                setViewDetailAttempt(attempt => attempt + 1);
+              }}>{t("catalogRelation.retry")}</CatalogActionButton>
             </MessageStrip>
-          ))}
+          ) : pendingViewNode ? <BusyIndicator active delay={0} /> : null)}
         </div>
       </Dialog>
 

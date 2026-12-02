@@ -35,11 +35,21 @@
       "subprocesses": "Subprocesses",
       "risks": "Risks",
       "controls": "Controls",
+      "globalControls": "Global Controls",
       "regulations": "Regulations",
       "objectives": "Control Objectives",
       "businessObjectives": "Objectives",
       "policies": "Policy",
       "documents": "Documents"
+    },
+    "globalControls": {
+      "select": "Select from catalog",
+      "selectTitle": "Select Global Controls",
+      "empty": "No Global Controls are assigned to this unit.",
+      "loadError": "The Global Control catalog could be loaded. Try again.",
+      "pending": "Assignment changes are recorded when you save the organization.",
+      "invalidSelection": "Select each Global Control only once.",
+      "unavailable": "One or more selected controls are no longer active or available. Review your selection."
     },
     "types": {
       "HOLDING": "Holding",

@@ -174,12 +174,8 @@ public class CentralControlEntity extends CentralDefinitionEntity {
         now);
   }
 
-  public void accountGroupClassificationsChanged(UUID actorId, Instant now) {
-    requireNotDeleted();
-    touch(actorId, now);
-  }
 
-  public void riskAssignmentsChanged(UUID actorId, Instant now) {
+  public void referenceAssignmentsChanged(UUID actorId, Instant now) {
     requireNotDeleted();
     touch(actorId, now);
   }

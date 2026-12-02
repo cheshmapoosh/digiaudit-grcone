@@ -14,7 +14,7 @@ Account groups are hierarchical Master Data V2 definitions backed by `CentralAcc
 - General Information contains code, title, parent, status, importance, reasonable assurance, validity dates, and description.
 - `Documents` is active through `CENTRAL_ACCOUNT_GROUP` with Parent-Save behavior.
 - `Risks` lists direct, profile-owned Risk Template Assignments for the exact Account Group. View requires REFERENCE and RISK read access. REFERENCE managers with RISK read access stage changes using the shared searchable picker and lifecycle toolbar. The main Account Group Save owns these drafts.
-- `Controls` and `Control Objectives` list exact-node classifications. Authorized users stage additions in Create/Edit and stage activation, inactivation and removal of existing links in Edit. The main Account Group Save owns both draft collections. Share the searchable multi-selection dialog and use group checkboxes for the Control hierarchy.
+- The current modal contains General Information, Risks, and Documents. See grcone-docs/master-data/accepted-corrections/2026-12-02-retire-account-group-control-classifications.md.
 - Do not restore legacy assertions, objectives, account ranges, or legacy risk relationship persistence in this feature.
 - Parent changes reject self-parent and descendants and join the existing aggregate Update through typed `parentChange`. The modal sends General Information, parent, status, sortOrder and Documents in one request; it does not chain Update, Move and lifecycle writes.
 - Lifecycle editing is limited to ACTIVE / INACTIVE; DELETED is command-only.

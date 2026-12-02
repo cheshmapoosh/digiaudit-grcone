@@ -22,7 +22,6 @@ export interface GlobalControl {
   name: string;
   description: string | null;
   controlGroupId: string;
-  controlType: string;
   testRequired: boolean;
   validFrom: string | null;
   validTo: string | null;
@@ -40,7 +39,7 @@ export type ControlGroupUpdate = Omit<ControlGroupCreate, "code"> & { version: n
 
 export interface GlobalControlCreate {
   code: string; name: string; description: string | null; controlGroupId: string;
-  controlType: string; testRequired: boolean; validFrom: string | null; validTo: string | null;
+  testRequired: boolean; validFrom: string | null; validTo: string | null;
   documents: DocumentAggregateRequest;
   regulationChanges: GlobalControlRegulationChange[];
 }

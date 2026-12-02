@@ -1,7 +1,6 @@
 package com.digiaudit.grcone.modules.masterdata.catalog.controlobjective.api.dto;
 
 import com.digiaudit.grcone.modules.document.api.dto.DocumentAggregateBatchRequest;
-import com.digiaudit.grcone.modules.masterdata.classification.controlobjectiveaccountgroup.api.dto.CentralControlObjectiveAccountGroupChangeRequest;
 import com.digiaudit.grcone.modules.masterdata.shared.domain.MasterDataLifecycleStatus;
 import com.digiaudit.grcone.modules.masterdata.assignment.riskcontrolobjective.api.dto.CentralRiskControlObjectiveAssignmentChangeRequest;
 import jakarta.validation.Valid;
@@ -19,5 +18,5 @@ public record UpdateCentralControlObjectiveRequest(
     LocalDate validFrom,
     LocalDate validTo,
     @Valid DocumentAggregateBatchRequest documents,
-    @Valid List<CentralControlObjectiveAccountGroupChangeRequest> accountGroupChanges,
-    @Valid List<CentralRiskControlObjectiveAssignmentChangeRequest> riskAssignments) {}
+    @Valid List<CentralRiskControlObjectiveAssignmentChangeRequest> riskAssignments,
+    List<@NotNull @Valid ControlObjectiveSubprocessSelection> subprocessesToAdd) {}

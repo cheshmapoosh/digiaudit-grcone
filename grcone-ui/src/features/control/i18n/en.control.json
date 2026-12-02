@@ -7,12 +7,14 @@
     "object": { "title": "Control", "notFound": "The selected control was not found." },
     "create": {
       "title": "Create Control",
-      "subprocessGroupContext": "Creating directly from a subprocess requires exactly one control group. Create the control in the Controls catalog, then add it from the subprocess's Controls tab."
+      "noControlGroups": "Create a control group in the Controls catalog before creating a control from this subprocess."
     },
     "view": { "title": "View Control" },
     "edit": { "title": "Edit Control" },
     "delete": { "title": "Delete", "confirm": "Are you sure you want to delete “{{title}}”?" },
-    "tabs": { "general": "General", "subprocesses": "Subprocesses", "regulations": "Regulations", "requirements": "Requirements", "risks": "Risks", "accountGroups": "Account Groups", "controlObjectives": "Control Objectives", "documents": "Documents" },
+    "subprocess": {"select":"Select subprocess","empty":"No subprocess has been selected.","loadError":"Subprocesses could not be loaded. Try again.","noActive":"No active subprocesses are available."},
+    "regulations": {"empty":"No regulations are linked through this control’s requirements."},
+    "tabs": { "general": "General", "subprocesses": "Subprocesses", "regulations": "Regulations", "requirements": "Requirements", "risks": "Risks", "controlObjectives": "Control Objectives", "documents": "Documents" },
     "fields": {
       "code": "Code", "name": "Name", "description": "Description", "parentGroup": "Parent Group", "controlGroup": "Control Group", "controlClass": "Control Class", "importance": "Importance", "controlRisk": "Control Risk", "automationType": "Control Automation", "controlPurpose": "Purpose", "nature": "Nature", "controlRelevance": "Control Relevance", "triggerType": "Execution Trigger", "eventDescription": "Event Description", "operationFrequency": "Execution Frequency", "toBeTested": "To Be Tested", "testAutomationType": "Test Automation", "testingTechnique": "Testing Technique", "evidenceLevel": "Level of Evidence", "testPlan": "Test Plan", "status": "Status", "validity": "Validity", "validFrom": "Valid From", "validTo": "Valid To", "createdAt": "Created At", "updatedAt": "Updated At"
     },

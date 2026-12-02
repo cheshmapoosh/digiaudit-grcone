@@ -68,15 +68,13 @@ export interface RequirementScopeChange {
 export interface RequirementScopeDraftState {
   changes: RequirementScopeChange[];
   dirty: boolean;
-  ready: boolean;
-  invalid: boolean;
+  saveBlocker: string | null;
 }
 
 export const EMPTY_REQUIREMENT_SCOPE_DRAFT_STATE: RequirementScopeDraftState = {
   changes: [],
   dirty: false,
-  ready: true,
-  invalid: false,
+  saveBlocker: null,
 };
 
 export interface RequirementScopePermissions {

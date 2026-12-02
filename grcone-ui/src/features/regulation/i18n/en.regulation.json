@@ -15,6 +15,7 @@
     },
     "fields": {
       "code": "Identifier",
+      "groupCode": "Code",
       "name": "Name",
       "type": "Type",
       "parent": "Parent",
@@ -128,6 +129,7 @@
     },
     "validation": {
       "codeRequired": "Identifier is required.",
+      "groupCodeRequired": "Code is required.",
       "nameRequired": "Name is required.",
       "parentRequired": "A parent is required for this record type.",
       "invalidDate": "Enter a valid date.",
@@ -142,6 +144,7 @@
       "move": "The record could not be moved.",
       "delete": "The record could not be deleted.",
       "duplicateCode": "The identifier already exists.",
+      "duplicateGroupCode": "The code already exists.",
       "notFound": "The record or its parent was not found.",
       "versionConflict": "The record has changed. Refresh and try again.",
       "invalidParent": "The selected parent is not valid for this record.",

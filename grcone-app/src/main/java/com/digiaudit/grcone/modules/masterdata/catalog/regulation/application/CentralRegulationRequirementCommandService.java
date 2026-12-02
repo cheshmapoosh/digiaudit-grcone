@@ -4,6 +4,7 @@ import com.digiaudit.grcone.common.exception.*;
 import com.digiaudit.grcone.modules.document.api.dto.*;
 import com.digiaudit.grcone.modules.document.application.DocumentCommandService;
 import com.digiaudit.grcone.modules.document.domain.DocumentLinkTargetType;
+import com.digiaudit.grcone.modules.masterdata.catalog.control.application.CentralControlCommandService;
 import com.digiaudit.grcone.modules.masterdata.catalog.regulation.api.dto.CentralRegulationDtos;
 import com.digiaudit.grcone.modules.masterdata.catalog.regulation.domain.entity.*;
 import com.digiaudit.grcone.modules.masterdata.catalog.regulation.domain.repository.*;
@@ -31,6 +32,7 @@ public class CentralRegulationRequirementCommandService {
   private final RevisionMutationGuard guard;
   private final DocumentCommandService documents;
   private final CatalogCommandSupport support;
+  private final CentralControlCommandService controls;
   private final MasterDataStructuralDependencyChecker dependencyChecker;
   private final Clock clock;
   private final CentralRegulationMapper mapper;
@@ -43,6 +45,7 @@ public class CentralRegulationRequirementCommandService {
       RevisionMutationGuard guard,
       DocumentCommandService documents,
       CatalogCommandSupport support,
+      CentralControlCommandService controls,
       MasterDataStructuralDependencyChecker dependencyChecker,
       @Qualifier("masterDataRevisionClock") Clock clock, CentralRegulationMapper mapper) {
     repository = r;
@@ -52,6 +55,7 @@ public class CentralRegulationRequirementCommandService {
     this.guard = guard;
     this.documents = documents;
     this.support = support;
+    this.controls = controls;
     this.dependencyChecker = dependencyChecker;
     this.clock = clock;
     this.mapper = mapper;
@@ -154,11 +158,12 @@ public class CentralRegulationRequirementCommandService {
     AtomicReference<List<DocumentCommandResponse>> docs = new AtomicReference<>(List.of());
     var result =
         revisions.executeStructural(
-            java.util.List.of(MasterDataHierarchyKey.CONTROL, MasterDataHierarchyKey.REGULATION),
+            List.of(MasterDataHierarchyKey.CONTROL, MasterDataHierarchyKey.REGULATION),
             RevisionRequest.central(
                 "Update regulation requirement " + id, "Requirement definition update", null),
             c -> {
               requireGuard(c);
+              var selectedControls = controls.lockRequirementControls(c, r.controlsToAdd());
               var prepared = documents.prepareAggregate(r.documents());
               var e = lock(id);
               support.assertVersion(e, expected);
@@ -178,7 +183,8 @@ public class CentralRegulationRequirementCommandService {
                   && Objects.equals(e.getDescription(), description)
                   && Objects.equals(e.getValidFrom(), r.validFrom())
                   && Objects.equals(e.getValidTo(), r.validTo())
-                  && empty(r.documents())) throw noChange();
+                  && empty(r.documents())
+                  && selectedControls.isEmpty()) throw noChange();
               JsonNode before = snapshot(e);
               e.update(
                   title,
@@ -201,7 +207,11 @@ public class CentralRegulationRequirementCommandService {
                       DocumentLinkTargetType.CENTRAL_REGULATION_REQUIREMENT,
                       id,
                       "MD_GOVERNANCE_MANAGE"));
-              return completed(c, saved, RevisionOperationType.UPDATE, expected, before);
+              var primary = completed(c, saved, RevisionOperationType.UPDATE, expected, before);
+              if (selectedControls.isEmpty()) return primary;
+              var contents = new ArrayList<>(primary.contentResults());
+              contents.addAll(controls.applyRequirementControls(c, saved, selectedControls));
+              return RevisionOperationResult.completed(c, primary.primaryResult(), contents);
             });
     return new CentralRegulationDtos.RequirementAggregateResponse(result.primaryResult().entityId(), result.primaryResult().revisionId(),
           result.primaryResult().version(), docs.get(), canonical.get());

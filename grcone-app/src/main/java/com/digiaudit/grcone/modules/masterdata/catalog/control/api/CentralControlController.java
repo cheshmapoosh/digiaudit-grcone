@@ -6,7 +6,7 @@ import com.digiaudit.grcone.modules.masterdata.catalog.control.api.dto.CreateCen
 import com.digiaudit.grcone.modules.masterdata.catalog.control.api.dto.UpdateCentralControlRequest;
 import com.digiaudit.grcone.modules.masterdata.catalog.control.application.CentralControlCommandService;
 import com.digiaudit.grcone.modules.masterdata.catalog.control.application.CentralControlQueryService;
-import com.digiaudit.grcone.modules.masterdata.classification.controlaccountgroup.api.dto.CentralControlAggregateMutationResponse;
+import com.digiaudit.grcone.modules.masterdata.catalog.control.api.dto.CentralControlAggregateMutationResponse;
 import com.digiaudit.grcone.modules.masterdata.catalog.shared.api.dto.CatalogLifecycleCommandRequest;
 import com.digiaudit.grcone.modules.masterdata.shared.api.dto.MasterDataRevisionMutationResponse;
 import jakarta.validation.Valid;

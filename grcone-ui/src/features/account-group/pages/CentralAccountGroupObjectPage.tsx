@@ -16,11 +16,6 @@ import {
   type ParentSaveDocumentDraftState,
 } from "@/features/document";
 import { DetailTabContainer } from "@/shared/components/DetailTabContainer";
-import { AccountGroupControlsTab, useControlAccountGroupPermissions } from "@/features/control-account-group";
-import {
-  AccountGroupControlObjectivesTab,
-  useControlObjectiveAccountGroupPermissions,
-} from "@/features/control-objective-account-group";
 import { PersianDatePicker, type PersianDateDraftState } from "@/shared/components/PersianDatePicker";
 import { formatPersianDate } from "@/shared/utils/date.utils";
 import AccountGroupRisksTab from "../components/AccountGroupRisksTab";
@@ -39,8 +34,6 @@ import { collectAccountGroupDescendantIds } from "../utils/centralAccountGroup.t
 export type CentralAccountGroupObjectMode = "create" | "view" | "edit";
 export type CentralAccountGroupTabKey =
   | "general"
-  | "controls"
-  | "controlObjectives"
   | "risks"
   | "documents";
 type AccountGroupCommand = CreateCentralAccountGroupCommand | EditCentralAccountGroupCommand;
@@ -141,45 +134,29 @@ export default function CentralAccountGroupObjectPage({
   onDirtyChange,
 }: Props) {
   const { t } = useTranslation();
-  const classificationPermissions = useControlAccountGroupPermissions();
-  const objectiveClassificationPermissions = useControlObjectiveAccountGroupPermissions();
   const riskAccess = useMasterDataAccess("RISK");
   const referenceAccess = useMasterDataAccess("REFERENCE");
   const [form, setForm] = useState<FormState>(() => toForm(value, initialParentId, mode === "create"));
   const [baseline, setBaseline] = useState(() => JSON.stringify(normalized(toForm(value, initialParentId, mode === "create"))));
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [classificationPicker, setClassificationPicker] = useState<"controls" | "controlObjectives" | "risks" | null>(null);
-  const [controlDrafts, setControlDrafts] = useState<CatalogRelationDraftOption[]>([]);
-  const [controlObjectiveDrafts, setControlObjectiveDrafts] = useState<CatalogRelationDraftOption[]>([]);
+  const [riskPickerOpen, setRiskPickerOpen] = useState(false);
   const [riskDrafts, setRiskDrafts] = useState<CatalogRelationDraftOption[]>([]);
-  const [controlLifecycleChanges, setControlLifecycleChanges] = useState<CatalogRelationLifecycleDraft[]>([]);
-  const [controlObjectiveLifecycleChanges, setControlObjectiveLifecycleChanges] = useState<CatalogRelationLifecycleDraft[]>([]);
   const [riskLifecycleChanges, setRiskLifecycleChanges] = useState<CatalogRelationLifecycleDraft[]>([]);
   const [documents, setDocuments] = useState<ParentSaveDocumentDraftState>(EMPTY_PARENT_SAVE_DOCUMENT_DRAFT_STATE);
   const [dateDrafts, setDateDrafts] = useState({ validFrom: EMPTY_DATE_DRAFT, validTo: EMPTY_DATE_DRAFT });
   const scope = `${mode === "create" ? "CREATE" : value?.id ?? "EMPTY"}:${mode}`;
   const scopeRef = useRef(scope);
   const readOnly = mode === "view";
-  const canAddControls = !readOnly && classificationPermissions.create;
-  const canAddControlObjectives = !readOnly && objectiveClassificationPermissions.create;
   const canChangeRiskAssignments = !readOnly && referenceAccess.manage && riskAccess.view;
-  const showControlsTab = classificationPermissions.view && (Boolean(value?.id) || canAddControls);
-  const showControlObjectivesTab = objectiveClassificationPermissions.view && (Boolean(value?.id) || canAddControlObjectives);
   const showRisksTab = referenceAccess.view && riskAccess.view && (Boolean(value?.id) || canChangeRiskAssignments);
-  const controlsDirty = controlDrafts.length > 0 || controlLifecycleChanges.length > 0;
-  const controlObjectivesDirty = controlObjectiveDrafts.length > 0 || controlObjectiveLifecycleChanges.length > 0;
   const risksDirty = riskDrafts.length > 0 || riskLifecycleChanges.length > 0;
-  const relationsDirty = controlsDirty || controlObjectivesDirty || risksDirty;
-  const relationsRequireActiveGroup = controlDrafts.length > 0 || controlObjectiveDrafts.length > 0 || riskDrafts.length > 0
-    || controlLifecycleChanges.some(change => change.operation === "ACTIVATE")
-    || controlObjectiveLifecycleChanges.some(change => change.operation === "ACTIVATE")
+  const riskChangesRequireActiveGroup = riskDrafts.length > 0
     || riskLifecycleChanges.some(change => change.operation === "ACTIVATE");
-  const relationsInvalid = (relationsRequireActiveGroup && form.status !== "ACTIVE")
-    || (controlsDirty && !canAddControls) || (controlObjectivesDirty && !canAddControlObjectives)
+  const riskChangesInvalid = (riskChangesRequireActiveGroup && form.status !== "ACTIVE")
     || (risksDirty && !canChangeRiskAssignments);
   const invalidDate = !dateDrafts.validFrom.valid || !dateDrafts.validTo.valid;
   const generalDirty = JSON.stringify(normalized(form)) !== baseline || dateDrafts.validFrom.dirty || dateDrafts.validTo.dirty;
-  const dirty = generalDirty || relationsDirty || Boolean(classificationPicker) || documents.dirty || documents.uploading;
+  const dirty = generalDirty || risksDirty || riskPickerOpen || documents.dirty || documents.uploading;
   const canChangeStatus = mode === "edit" && permissions.lifecycle;
 
   useEffect(() => {
@@ -235,7 +212,7 @@ export default function CentralAccountGroupObjectPage({
   };
 
   const submit = async () => {
-    if (readOnly || classificationPicker || relationsInvalid || !validate()) return;
+    if (readOnly || riskPickerOpen || riskChangesInvalid || !validate()) return;
     const common = {
       title: form.title.trim(),
       importance: form.importance,
@@ -244,12 +221,6 @@ export default function CentralAccountGroupObjectPage({
       validFrom: form.validFrom || null,
       validTo: form.validTo || null,
       documents: toDocumentAggregateRequest(documents),
-      controlsToAdd: controlDrafts.length
-        ? controlDrafts.map(({ id, version }) => ({ controlId: id, version }))
-        : undefined,
-      controlObjectivesToAdd: controlObjectiveDrafts.length
-        ? controlObjectiveDrafts.map(({ id, version }) => ({ controlObjectiveId: id, version }))
-        : undefined,
       riskTemplatesToAdd: riskDrafts.length
         ? riskDrafts.map(({ id, version }) => ({ riskTemplateId: id, version }))
         : undefined,
@@ -267,12 +238,6 @@ export default function CentralAccountGroupObjectPage({
           parentAccountGroupId: form.parentAccountGroupId,
           sortOrder: value?.sortOrder ?? 0,
           status: form.status,
-          controlLifecycleChanges: controlLifecycleChanges.length
-            ? controlLifecycleChanges.map(({ targetId, relationId, ...change }) => ({ controlId: targetId, classificationId: relationId, ...change }))
-            : undefined,
-          controlObjectiveLifecycleChanges: controlObjectiveLifecycleChanges.length
-            ? controlObjectiveLifecycleChanges.map(({ targetId, relationId, ...change }) => ({ controlObjectiveId: targetId, classificationId: relationId, ...change }))
-            : undefined,
           riskAssignmentLifecycleChanges: riskLifecycleChanges.length
             ? riskLifecycleChanges.map(({ targetId, relationId, ...change }) =>
                 ({ riskTemplateId: targetId, assignmentId: relationId, ...change }))
@@ -284,8 +249,8 @@ export default function CentralAccountGroupObjectPage({
     }
   };
 
-  const saveDisabled = busy || Boolean(classificationPicker) || relationsInvalid || invalidDate
-    || documents.uploading || documents.invalid || !documents.ready || (!generalDirty && !relationsDirty && !documents.dirty);
+  const saveDisabled = busy || riskPickerOpen || riskChangesInvalid || invalidDate
+    || documents.uploading || documents.invalid || !documents.ready || (!generalDirty && !risksDirty && !documents.dirty);
 
   return (
     <>
@@ -297,19 +262,10 @@ export default function CentralAccountGroupObjectPage({
           onTabSelect={(event) => {
             const key = event.detail.tab.getAttribute("data-tab-key") as CentralAccountGroupTabKey | null;
             if (key === "general" || key === "documents"
-              || (key === "controls" && showControlsTab)
-              || (key === "controlObjectives" && showControlObjectivesTab)
               || (key === "risks" && showRisksTab)) onActiveTabChange(key);
           }}
         >
           <Tab text={t("accountGroup.tabs.general")} selected={activeTab === "general"} data-tab-key="general" />
-          <Tab text={t("accountGroup.tabs.controls")} selected={activeTab === "controls"} disabled={!showControlsTab} data-tab-key="controls" />
-          <Tab
-            text={t("accountGroup.tabs.controlObjectives")}
-            selected={activeTab === "controlObjectives"}
-            disabled={!showControlObjectivesTab}
-            data-tab-key="controlObjectives"
-          />
           <Tab text={t("accountGroup.tabs.risks")} selected={activeTab === "risks"} disabled={!showRisksTab} data-tab-key="risks" />
           <Tab text={t("accountGroup.tabs.documents")} selected={activeTab === "documents"} data-tab-key="documents" />
         </DetailTabContainer>
@@ -421,33 +377,14 @@ export default function CentralAccountGroupObjectPage({
             />
           </div>
 
-          <div className={activeTab === "controls" ? "accountGroupTabPanel" : "accountGroupTabPanel accountGroupTabPanelHidden"}>
-            {showControlsTab ? <AccountGroupControlsTab ownerId={value?.id ?? null}
-              canonicalRows={readOnly ? value?.controlClassifications : undefined} busy={busy} editable={canAddControls}
-              active={form.status === "ACTIVE"} drafts={controlDrafts} onDraftsChange={setControlDrafts}
-              lifecycleChanges={controlLifecycleChanges} onLifecycleChangesChange={setControlLifecycleChanges}
-              pickerOpen={classificationPicker === "controls"}
-              onPickerOpenChange={open => setClassificationPicker(open ? "controls" : null)} /> : null}
-          </div>
-
-          <div className={activeTab === "controlObjectives" ? "accountGroupTabPanel" : "accountGroupTabPanel accountGroupTabPanelHidden"}>
-            {showControlObjectivesTab ? <AccountGroupControlObjectivesTab ownerId={value?.id ?? null}
-              canonicalRows={readOnly ? value?.controlObjectiveClassifications : undefined}
-              busy={busy} editable={canAddControlObjectives} active={form.status === "ACTIVE"}
-              drafts={controlObjectiveDrafts} onDraftsChange={setControlObjectiveDrafts}
-              lifecycleChanges={controlObjectiveLifecycleChanges} onLifecycleChangesChange={setControlObjectiveLifecycleChanges}
-              pickerOpen={classificationPicker === "controlObjectives"}
-              onPickerOpenChange={open => setClassificationPicker(open ? "controlObjectives" : null)} /> : null}
-          </div>
-
           <div className={activeTab === "risks" ? "accountGroupTabPanel" : "accountGroupTabPanel accountGroupTabPanelHidden"}>
             {showRisksTab ? <AccountGroupRisksTab ownerId={value?.id ?? null}
               canonicalRows={readOnly ? value?.riskAssignments : undefined}
               busy={busy} editable={canChangeRiskAssignments} active={form.status === "ACTIVE"}
               drafts={riskDrafts} onDraftsChange={setRiskDrafts}
               lifecycleChanges={riskLifecycleChanges} onLifecycleChangesChange={setRiskLifecycleChanges}
-              pickerOpen={classificationPicker === "risks"}
-              onPickerOpenChange={open => setClassificationPicker(open ? "risks" : null)} /> : null}
+              pickerOpen={riskPickerOpen}
+              onPickerOpenChange={setRiskPickerOpen} /> : null}
           </div>
         </div>
 

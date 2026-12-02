@@ -45,7 +45,7 @@ type GroupForm = {
 };
 type ControlForm = {
   code: string; name: string; description: string; controlGroupId: string;
-  controlType: string; testRequired: "true" | "false"; validFrom: string; validTo: string;
+  testRequired: "true" | "false"; validFrom: string; validTo: string;
 };
 type GroupNode = ControlGroup & { children: GroupNode[]; controls: GlobalControl[] };
 type TreeEvent = { detail?: { item?: HTMLElement & {
@@ -56,7 +56,7 @@ const emptyGroup: GroupForm = {
   code: "", name: "", description: "", parentId: "", validFrom: "", validTo: "",
 };
 const emptyControl: ControlForm = {
-  code: "", name: "", description: "", controlGroupId: "", controlType: "",
+  code: "", name: "", description: "", controlGroupId: "",
   testRequired: "false", validFrom: "", validTo: "",
 };
 const cleanDates = (): Record<"validFrom" | "validTo", PersianDateDraftState> => ({
@@ -228,7 +228,6 @@ export default function GlobalControlManagementPage() {
       code: selectedControl.code, name: selectedControl.name,
       description: selectedControl.description ?? "",
       controlGroupId: selectedControl.controlGroupId,
-      controlType: selectedControl.controlType,
       testRequired: selectedControl.testRequired ? "true" as const : "false" as const,
       validFrom: selectedControl.validFrom ?? "", validTo: selectedControl.validTo ?? "",
     } : {
@@ -277,8 +276,7 @@ export default function GlobalControlManagementPage() {
           } satisfies ControlGroupUpdate);
         }
       } else {
-        if (!controlForm.code.trim() || !controlForm.controlType.trim())
-          throw new Error(t("globalControl.errors.required"));
+        if (!controlForm.code.trim()) throw new Error(t("globalControl.errors.required"));
         if (!groups.some((group) => group.id === controlForm.controlGroupId
           && group.status === "ACTIVE")) throw new Error(t("globalControl.errors.group"));
         if (!documents.ready || documents.invalid || documents.uploading)
@@ -286,7 +284,6 @@ export default function GlobalControlManagementPage() {
         const fields = {
           name: controlForm.name.trim(), description: controlForm.description.trim() || null,
           controlGroupId: controlForm.controlGroupId,
-          controlType: controlForm.controlType.trim(),
           testRequired: controlForm.testRequired === "true",
           validFrom: controlForm.validFrom || null, validTo: controlForm.validTo || null,
           regulationChanges,
@@ -397,7 +394,7 @@ export default function GlobalControlManagementPage() {
     onDirtyChange={setRegulationDirty} onReadinessChange={setRegulationReady} onRowsChange={setRelated} />;
   const viewParent = groups.find((item) => item.id === (selectedGroup ? selectedGroup.parentId : selectedControl?.controlGroupId));
   const viewDetails = details ? <div className="globalControlDialogContent" data-catalog-dialog-content>
-    <CatalogParentHeader objectTitle={details.name} label={t(selectedGroup ? "globalControl.group.parent" : "globalControl.group.select")}
+    <CatalogParentHeader objectTitle={details.name} label={t("globalControl.group.parent")}
       parentId={selectedGroup ? selectedGroup.parentId : selectedControl?.controlGroupId} required={Boolean(selectedControl)}
       parent={viewParent ? { code: viewParent.code, title: viewParent.name, type: t("globalControl.group.menu"), status: viewParent.status } : null} />
     <DetailTabContainer onTabSelect={(event) => {
@@ -417,11 +414,9 @@ export default function GlobalControlManagementPage() {
       <CatalogFormGrid className={selectedGroup ? "masterDataFormGrid modalTwoColumnGrid" : "masterDataFormGrid"}>
         <MasterDataFormField label={t("globalControl.code")}><Text className="objectPageValue">{(details.code) || "—"}</Text></MasterDataFormField>
         <MasterDataFormField label={t("globalControl.name")}><Text className="objectPageValue">{(details.name) || "—"}</Text></MasterDataFormField>
-        {selectedControl ? <>
-
-          <MasterDataFormField label={t("globalControl.type")}><Text className="objectPageValue">{(selectedControl.controlType) || "—"}</Text></MasterDataFormField>
+        {selectedControl ? (
           <MasterDataFormField label={t("globalControl.testRequired")}><Text className="objectPageValue">{(t(selectedControl.testRequired ? "globalControl.yes" : "globalControl.no")) || "—"}</Text></MasterDataFormField>
-        </> : null}
+        ) : null}
         <div className="globalControlValidityRow">
           <MasterDataFormField label={t("globalControl.validFrom")}>
             <Text className="objectPageValue">{(formatPersianDate(details.validFrom ?? "")) || "—"}</Text>
@@ -466,7 +461,9 @@ export default function GlobalControlManagementPage() {
   const editorTitle = groupEditor
     ? t(editor === "groupEdit" ? "globalControl.group.edit" : "globalControl.group.create")
     : t(editor === "controlEdit" ? "globalControl.control.edit" : "globalControl.control.create");
+  const dialogTitle = editor ? editorTitle : t(selectedGroup ? "globalControl.group.view" : "globalControl.control.view");
   const form = groupEditor ? groupForm : controlForm;
+  const editorObjectTitle = form.name.trim() || t(groupEditor ? "globalControl.group.menu" : "globalControl.control.menu");
   const editorParent = groups.find((item) => item.id === (groupEditor ? groupForm.parentId : controlForm.controlGroupId));
   const bulkDeleteItems = [
     ...groups.map((row) => ({ key: "group:" + row.id, parentKey: row.parentId ? "group:" + row.parentId : null, label: `${row.code} — ${row.name}`,
@@ -487,12 +484,12 @@ export default function GlobalControlManagementPage() {
       "disable-resizing": true, className: "globalControlFcl",
     }, startColumn, summaryColumn)}
     <Dialog open={viewOpen || editor !== null} className="globalControlDialog"
-      accessibleName={editor ? editorTitle : details?.name || t("globalControl.title")}
+      accessibleName={dialogTitle}
       onClose={editor ? closeEditor : () => setViewOpen(false)}>
-      <ModalDialogHeader title={editor ? editorTitle : details?.name || t("globalControl.title")}
+      <ModalDialogHeader title={dialogTitle}
         onClose={editor ? closeEditor : () => setViewOpen(false)} />
       {editor ? <div className="globalControlDialogContent" data-catalog-dialog-content>
-      <CatalogParentHeader objectTitle={form.name || editorTitle} label={t(groupEditor ? "globalControl.group.parent" : "globalControl.group.select")}
+      <CatalogParentHeader objectTitle={editorObjectTitle} label={t("globalControl.group.parent")}
         parentId={groupEditor ? groupForm.parentId : controlForm.controlGroupId} required={!groupEditor}
         parent={editorParent ? { code: editorParent.code, title: editorParent.name, type: t("globalControl.group.menu"), status: editorParent.status } : null} />
       <DetailTabContainer onTabSelect={(event) => {
@@ -516,12 +513,7 @@ export default function GlobalControlManagementPage() {
         <MasterDataFormField label={t("globalControl.name")} required><Input value={form.name} disabled={busy} onInput={(event) => groupEditor
           ? setGroupForm((old) => ({ ...old, name: event.target.value }))
           : setControlForm((old) => ({ ...old, name: event.target.value }))} /></MasterDataFormField>
-        {!groupEditor ? <>
-
-          <MasterDataFormField label={t("globalControl.type")} required><Input value={controlForm.controlType} disabled={busy}
-            onInput={(event) => setControlForm((old) => ({
-              ...old, controlType: event.target.value,
-            }))} /></MasterDataFormField>
+        {!groupEditor ? (
           <MasterDataFormField label={t("globalControl.testRequired")} required><Select value={controlForm.testRequired} disabled={busy}
             accessibleName={t("globalControl.testRequired")}
             onChange={(event) => setControlForm((old) => ({
@@ -530,7 +522,7 @@ export default function GlobalControlManagementPage() {
             <Option value="false">{t("globalControl.no")}</Option>
             <Option value="true">{t("globalControl.yes")}</Option>
           </Select></MasterDataFormField>
-        </> : null}
+        ) : null}
         <div className="globalControlValidityRow">
         <MasterDataFormField label={t("globalControl.validFrom")}><PersianDatePicker value={form.validFrom} disabled={busy}
           accessibleName={t("globalControl.validFrom")}

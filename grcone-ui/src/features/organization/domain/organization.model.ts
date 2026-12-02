@@ -23,6 +23,13 @@ export const ORGANIZATION_TYPES = [
 
 export type OrganizationType = (typeof ORGANIZATION_TYPES)[number];
 
+export interface OrganizationGlobalControl {
+    id: string;
+    code: string;
+    name: string;
+    status: OrganizationStatus;
+}
+
 export interface OrganizationOwnerOption { id: string; displayLabel: string; username: string; roleCode: string }
 export interface OrganizationOwnerAssignment {
     assignmentId: string; profileId: string; organizationId: string; userId: string;
@@ -54,6 +61,7 @@ export interface OrganizationNode extends AuditFields {
     organizationTypeId?: string;
     organizationTypeName?: string | null;
     ownerAssignments?: OrganizationOwnerAssignment[];
+    globalControls?: OrganizationGlobalControl[];
     parentOrganizationId: string | null;
     displayLabel: string;
     status: OrganizationStatus;
@@ -82,6 +90,7 @@ export interface OrganizationNodeCreate extends OrganizationLocalDraftFields {
     organizationType: OrganizationType;
     organizationTypeId: string;
     ownerAssignments?: OrganizationOwnerChange[];
+    globalControlIds?: string[];
     subprocesses?: LocalContextChange[];
     parentOrganizationId?: string | null;
     location?: string | null;
@@ -99,6 +108,7 @@ export interface OrganizationNodeUpdate extends OrganizationLocalDraftFields {
     organizationTypeId: string;
     status: OrganizationEditableStatus;
     ownerAssignments?: OrganizationOwnerChange[];
+    globalControlIds?: string[];
     subprocesses?: LocalContextChange[];
     parentOrganizationId?: string | null;
     location?: string | null;

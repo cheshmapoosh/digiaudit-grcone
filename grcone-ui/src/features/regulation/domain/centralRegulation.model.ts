@@ -123,6 +123,12 @@ export interface UpdateCentralRegulationRequirementCommand extends UpdateBase {
   parentChange?: { regulationId: string };
   status?: "ACTIVE" | "INACTIVE";
   sortOrder?: number;
+  controlsToAdd?: RequirementControlSelection[];
+}
+
+export interface RequirementControlSelection {
+  controlId: string;
+  version: number;
 }
 
 export interface MoveCentralRegulationRequirementCommand {

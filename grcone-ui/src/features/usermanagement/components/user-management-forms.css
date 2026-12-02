@@ -12,3 +12,11 @@
 .userManagementActions { gap: var(--sapContent_Space_Tiny); }
 
 .userManagementWideForm { width: 100%; min-width: 0; }
+
+.userManagementEditorFooter {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+}
+.userManagementEditorFooter ui5-message-strip { margin-block-start: var(--sapContent_Space_Tiny); }
+.userManagementEditorFooter > ui5-bar { border-top: 0; }

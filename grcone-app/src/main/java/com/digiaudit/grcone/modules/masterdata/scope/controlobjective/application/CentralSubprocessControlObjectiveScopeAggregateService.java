@@ -142,12 +142,12 @@ public class CentralSubprocessControlObjectiveScopeAggregateService {
     return new ApplyResult(contents, canonicalRows(subprocess));
   }
 
-  public PreparedChanges prepareCreatedControlObjective(
+  public PreparedChanges prepareControlObjectiveAttachment(
       RevisionExecutionContext context, CentralSubprocessEntity subprocess,
       CentralControlObjectiveEntity objective, LocalDate from, LocalDate to) {
     requireProcessGuard(context);
     if (!context.hasHierarchyGuard(MasterDataHierarchyKey.CONTROL)) {
-      throw new IllegalStateException("Initial Control Objective scopes require the CONTROL hierarchy guard");
+      throw new IllegalStateException("Control Objective attachment requires the CONTROL hierarchy guard");
     }
     requireScopeAccess();
     // The aggregate has already persisted or locked this objective.

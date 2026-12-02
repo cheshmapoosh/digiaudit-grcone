@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FlexBox, Label, MessageStrip, Option, Select } from "@ui5/webcomponents-react";
+import { FlexBox, MessageStrip, Option, Select } from "@ui5/webcomponents-react";
 import { CatalogActionButton } from "@/shared/components/CatalogActionButton";
 import { useAuthState } from "@/features/auth";
 import { canAccessMasterData } from "@/features/master-data/security/masterDataAccess";
@@ -18,6 +18,7 @@ import type { OrganizationScopeSection, OrganizationScopesTableState } from "../
 
 interface Props {
     organizationId: string | null; tab: OrganizationTabKey; editable: boolean; busy: boolean; resetKey: string | number;
+    organizationValidity: { validFrom: string | null; validTo: string | null; active: boolean };
     subprocessChanges: LocalContextDraft[]; drafts: OrganizationLocalDraft[]; onChange: Dispatch<SetStateAction<OrganizationLocalDraft[]>>;
     canonical?: OrganizationLocalResult; onPendingChange: (pending: boolean) => void; onReadyChange: (ready: boolean) => void;
     onDirtyChange: (dirty: boolean) => void; navigateWithinOrganization?: (params: URLSearchParams) => void;
@@ -35,7 +36,7 @@ function latestRows<Row extends { id: string; version: number }>(rows: Row[]): R
 type TableState = { pending: boolean; ready: boolean; dirty: boolean };
 
 /** Keeps every visited context/table mounted; tab/context changes never discard owner drafts. */
-export default function OrganizationLocalDraftWorkspace({ organizationId, tab, editable, busy, resetKey, subprocessChanges, drafts, onChange, canonical, onPendingChange, onReadyChange, onDirtyChange, navigateWithinOrganization }: Props) {
+export default function OrganizationLocalDraftWorkspace({ organizationId, organizationValidity, tab, editable, busy, resetKey, subprocessChanges, drafts, onChange, canonical, onPendingChange, onReadyChange, onDirtyChange, navigateWithinOrganization }: Props) {
     const { t } = useTranslation(); const me = useAuthState(state => state.me); const location = useLocation();
     const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
     const referenceView = canAccessMasterData(me, "REFERENCE"); const processView = canAccessMasterData(me, "PROCESS");
@@ -77,7 +78,8 @@ export default function OrganizationLocalDraftWorkspace({ organizationId, tab, e
         const change = subprocessChanges.find(item => item.subprocessId === row.subprocessId);
         const status = change?.operation === "DELETE" ? "DELETED" : change?.operation === "INACTIVATE" ? "INACTIVE" : change ? "ACTIVE" : row.status;
         return { key: row.id, id: row.id, contextRef: { contextId: row.id }, code: row.subprocessCode, name: row.subprocessLabel, label: row.subprocessCode + " — " + row.subprocessLabel,
-            subprocessId: row.subprocessId, status, available: status !== "DELETED", eligible: status === "ACTIVE" };
+            subprocessId: row.subprocessId, status, available: status !== "DELETED", eligible: status === "ACTIVE",
+            validFrom: row.validFrom, validTo: row.validTo };
     });
     for (const change of subprocessChanges) if (!contextItems.some(row => row.subprocessId === change.subprocessId)) contextItems.push({
         key: change.contextId ?? "subprocess:" + change.subprocessId, id: change.contextId ?? null,
@@ -112,12 +114,14 @@ export default function OrganizationLocalDraftWorkspace({ organizationId, tab, e
                 contextRef: context.contextRef, subprocessId: context.subprocessId,
                 label: kind === "control" ? control.controlCode + " — " + control.controlLabel : requirement.requirementCode + " — " + requirement.requirementLabel,
                 available: context.available !== false && status !== "DELETED", eligible: context.eligible !== false && status === "ACTIVE",
+                validFrom: change ? change.metadata.validFrom : row.validFrom, validTo: change ? change.metadata.validTo : row.validTo,
                 ...(kind === "control" ? { controlScopeRef: { localControlScopeId: row.id } } : { requirementScopeRef: { localRequirementScopeId: row.id } }) };
         });
         for (const draft of changes) if (!result.some(row => row.id === draft.rowId && draft.rowId)) result.push({
             key: draft.key, id: null, definitionId: draft.identityId, label: draft.code + " — " + draft.name,
             contextRef: context.contextRef, subprocessId: context.subprocessId,
             available: context.available !== false && draft.status !== "DELETED", eligible: context.eligible !== false && draft.status === "ACTIVE",
+            validFrom: draft.metadata.validFrom, validTo: draft.metadata.validTo,
             ...(kind === "control" ? { controlScopeRef: { contextRef: context.contextRef, controlId: draft.identityId } } : { requirementScopeRef: { contextRef: context.contextRef, requirementId: draft.identityId } }) });
         // An unsaved Scope may have been removed after Policy drafts were staged against it.
         // Retain those owners for explicit draft deletion; never create a hidden dangling write.
@@ -138,7 +142,9 @@ export default function OrganizationLocalDraftWorkspace({ organizationId, tab, e
         && !contextItems.some(context => targets(draft.section === "control-policies" ? "control" : "requirement", context)
             .some(target => target.key === draft.ownerKey && target.available !== false)));
     const pending = Object.values(states).some(state => state.pending);
-    const ready = !pending && !danglingContext && !danglingTarget && Object.values(states).every(state => state.ready) && (!drafts.length || (!loading && !error));
+    const hasContextualDrafts = drafts.some(draft => draft.section !== "organization-policies");
+    const ready = !pending && !danglingContext && !danglingTarget && Object.values(states).every(state => state.ready)
+        && (!hasContextualDrafts || (!loading && !error));
     useEffect(() => { onPendingChange(pending); }, [onPendingChange, pending]);
     useEffect(() => { onReadyChange(ready); }, [onReadyChange, ready]);
     const auxiliaryDirty = Object.values(states).some(state => state.dirty);
@@ -188,16 +194,25 @@ export default function OrganizationLocalDraftWorkspace({ organizationId, tab, e
         next.delete("localRowId"); navigateWithinOrganization(next);
     };
     if (!referenceView) return null;
-    const organizationOwner: LocalDraftOwner = { key: "organization", id: organizationId, label: "" };
+    const organizationOwner: LocalDraftOwner = { key: "organization", id: organizationId, label: "",
+        validFrom: organizationValidity.validFrom, validTo: organizationValidity.validTo, eligible: organizationValidity.active };
     const showWorkspace = visibleSpecs.length > 0;
     return <FlexBox direction="Column" className="organizationLocalDraftWorkspace">
         {showWorkspace && visibleSpecs.length > 1 ? <Select value={activeSpec?.key} disabled={busy} accessibleName={t("catalogRelation.metadata")} onChange={event => {
             const section = event.target.value as OrganizationLocalSection; setSectionKey(section); setTargetKey(null);
             if (navigateWithinOrganization) { const next = new URLSearchParams(location.search); next.set("localSection", section); next.delete("localRowId"); next.delete("policyTargetId"); navigateWithinOrganization(next); }
         }}>{visibleSpecs.map(spec => <Option key={spec.key} value={spec.key}>{t(spec.labelKey)}</Option>)}</Select> : null}
-        {showWorkspace && activeSpec?.key !== "organization-policies" && activeSpec?.key !== "risk-scopes" && !isOrganizationScope(activeSpec?.key) ? <><Label>{t("catalogRelation.context")}</Label><Select value={selectedContext?.key ?? ""} disabled={busy || loading} accessibleName={t("catalogRelation.context")} onChange={event => changeContext(event.target.value)}><Option value="">{t("catalogRelation.all")}</Option>{selectableContexts.map(context => <Option key={context.key} value={context.key}>{context.label}</Option>)}</Select>{!selectedContext ? <MessageStrip design="Information" hideCloseButton>{t("catalogRelation.chooseContext")}</MessageStrip> : null}</> : null}
-        {selectedContext && (activeSpec?.key === "control-policies" || activeSpec?.key === "requirement-policies") ? <><Select value={selectedTarget?.key ?? ""} disabled={busy} accessibleName={t("catalogRelation.metadata")} onChange={event => changeTarget(event.target.value)}><Option value="">{t("catalogRelation.all")}</Option>{selectedTargets.map(target => <Option key={target.key} value={target.key}>{target.label}</Option>)}</Select>{!selectedTarget ? <MessageStrip design="Information" hideCloseButton>{t("catalogRelation.chooseTarget")}</MessageStrip> : null}</> : null}
-        {showWorkspace && error && activeSpec?.key !== "risk-scopes" && !isOrganizationScope(activeSpec?.key) ? <MessageStrip design="Negative" hideCloseButton>{error}<CatalogActionButton disabled={busy} onClick={() => setReload(value => value + 1)}>{t("catalogRelation.retry")}</CatalogActionButton></MessageStrip> : null}
+        {showWorkspace && activeSpec?.key !== "organization-policies" && activeSpec?.key !== "risk-scopes" && !isOrganizationScope(activeSpec?.key)
+            ? <Select value={selectedContext?.key ?? ""} disabled={busy || loading} accessibleName={t("catalogRelation.context")} onChange={event => changeContext(event.target.value)}>
+                <Option value="">{t("catalogRelation.chooseContext")}</Option>
+                {selectableContexts.map(context => <Option key={context.key} value={context.key}>{context.label}</Option>)}
+            </Select> : null}
+        {selectedContext && (activeSpec?.key === "control-policies" || activeSpec?.key === "requirement-policies")
+            ? <Select value={selectedTarget?.key ?? ""} disabled={busy} accessibleName={t("catalogRelation.chooseTarget")} onChange={event => changeTarget(event.target.value)}>
+                <Option value="">{t("catalogRelation.chooseTarget")}</Option>
+                {selectedTargets.map(target => <Option key={target.key} value={target.key}>{target.label}</Option>)}
+            </Select> : null}
+        {showWorkspace && error && activeSpec?.key !== "organization-policies" && activeSpec?.key !== "risk-scopes" && !isOrganizationScope(activeSpec?.key) ? <MessageStrip design="Negative" hideCloseButton>{error}<CatalogActionButton disabled={busy} onClick={() => setReload(value => value + 1)}>{t("catalogRelation.retry")}</CatalogActionButton></MessageStrip> : null}
         {showWorkspace && (danglingContext || danglingTarget) ? <MessageStrip design="Negative" hideCloseButton>{t("catalogRelation.invalid")}</MessageStrip> : null}
         {canRead(["PROCESS", "RISK"]) && (activeSpec?.key === "risk-scopes" || visited.has("risk-scopes:organization") || drafts.some(draft => draft.section === "risk-scopes")) ? <div style={{ display: activeSpec?.key === "risk-scopes" ? "block" : "none" }}>
             <OrganizationRisksTab organizationId={organizationId} contexts={contextItems} contextsLoading={loading || !loaded && !error} contextsError={error}

@@ -85,6 +85,10 @@ function mapCoreError(
         case "INVALID_OWNER_ASSIGNMENT":
         case "DUPLICATE_OWNER_ASSIGNMENT":
             return t("organization.owners.invalid");
+        case "INVALID_ORGANIZATION_GLOBAL_CONTROL_SELECTION":
+            return t("organization.globalControls.invalidSelection");
+        case "ORGANIZATION_GLOBAL_CONTROL_UNAVAILABLE":
+            return t("organization.globalControls.unavailable");
         case "BASIC_DATA_TYPE_REQUIRED":
         case "BASIC_DATA_TYPE_INACTIVE":
         case "BASIC_DATA_NOT_FOUND":
@@ -334,7 +338,7 @@ export default function OrganizationsFclShellPage() {
 
     useEffect(() => {
         const requested = new URLSearchParams(location.search).get("tab");
-        const tabs: OrganizationTabKey[] = ["general", "subprocesses", "risks", "controls",
+        const tabs: OrganizationTabKey[] = ["general", "subprocesses", "risks", "controls", "globalControls",
             "regulations", "objectives", "businessObjectives", "policies", "owners", "documents"];
         const next = tabs.includes(requested as OrganizationTabKey)
             ? requested as OrganizationTabKey : "general";

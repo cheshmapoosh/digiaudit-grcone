@@ -1,9 +1,10 @@
 package com.digiaudit.grcone.modules.masterdata.process.application;
 
-import com.digiaudit.grcone.modules.masterdata.catalog.controlobjective.api.dto.CreateCentralControlObjectiveRequest.InitialSubprocess;
+import com.digiaudit.grcone.modules.masterdata.catalog.controlobjective.api.dto.ControlObjectiveSubprocessSelection;
 import com.digiaudit.grcone.modules.masterdata.catalog.controlobjective.domain.entity.CentralControlObjectiveEntity;
 import java.util.TreeMap;
 
+import com.digiaudit.grcone.common.exception.BusinessException;
 import com.digiaudit.grcone.common.exception.ConflictException;
 import com.digiaudit.grcone.common.exception.NotFoundException;
 import com.digiaudit.grcone.common.exception.UnprocessableEntityException;
@@ -295,6 +296,15 @@ public class ProcessService {
         return processLifecycle(processId, request.version(), RevisionOperationType.RESTORE);
     }
 
+    private static <T> T withScopeError(String family, java.util.function.Supplier<T> action) {
+        try {
+            return action.get();
+        } catch (BusinessException failure) {
+            failure.putErrorContext("relationFamily", family);
+            throw failure;
+        }
+    }
+
     public CentralSubprocessAggregateMutationResponse createSubprocess(CreateCentralSubprocessRequest request) {
         String code = normalizeCode(request.code(), "DUPLICATE_SUBPROCESS_CODE");
         String title = normalizeTitle(request.title());
@@ -318,41 +328,41 @@ public class ProcessService {
                                 request.validFrom(), request.validTo());
                         CentralSubprocessEntity subprocess = preparedSubprocess.entity();
                         CentralSubprocessControlScopeAggregateService.PreparedChanges preparedControlScopes =
-                                controlScopes.prepare(
+                                withScopeError("CONTROL_SCOPE", () -> controlScopes.prepare(
                                         context,
                                         subprocess,
                                         MasterDataLifecycleStatus.ACTIVE,
                                         request.validFrom(),
                                         request.validTo(),
                                         request.controlScopeChanges()
-                                );
+                                ));
                         CentralSubprocessRiskScopeAggregateService.PreparedChanges preparedRiskScopes =
-                                riskScopes.prepare(
+                                withScopeError("RISK_SCOPE", () -> riskScopes.prepare(
                                         context,
                                         subprocess,
                                         MasterDataLifecycleStatus.ACTIVE,
                                         request.validFrom(),
                                         request.validTo(),
                                         request.riskScopeChanges()
-                                );
+                                ));
                         CentralSubprocessControlObjectiveScopeAggregateService.PreparedChanges preparedControlObjectiveScopes =
-                                controlObjectiveScopes.prepare(
+                                withScopeError("CONTROL_OBJECTIVE_SCOPE", () -> controlObjectiveScopes.prepare(
                                         context,
                                         subprocess,
                                         MasterDataLifecycleStatus.ACTIVE,
                                         request.validFrom(),
                                         request.validTo(),
                                         request.controlObjectiveScopeChanges()
-                                );
+                                ));
                         CentralSubprocessRequirementScopeAggregateService.PreparedChanges preparedRequirementScopes =
-                                requirementScopes.prepare(
+                                withScopeError("REQUIREMENT_SCOPE", () -> requirementScopes.prepare(
                                         context,
                                         subprocess,
                                         MasterDataLifecycleStatus.ACTIVE,
                                         request.validFrom(),
                                         request.validTo(),
                                         request.requirementScopeChanges()
-                                );
+                                ));
                         RevisionOperationResult operation = persistPreparedSubprocessCreate(context, preparedSubprocess);
                         finalizedDocuments.set(documentCommandService.finalizePreparedAggregate(
                                 preparedDocuments,
@@ -360,13 +370,13 @@ public class ProcessService {
                                 operation.primaryResult().entityId()
                         ));
                         CentralSubprocessControlScopeAggregateService.ApplyResult controlScopeResult =
-                                controlScopes.apply(preparedControlScopes, subprocess);
+                                withScopeError("CONTROL_SCOPE", () -> controlScopes.apply(preparedControlScopes, subprocess));
                         CentralSubprocessRiskScopeAggregateService.ApplyResult riskScopeResult =
-                                riskScopes.apply(preparedRiskScopes, subprocess);
+                                withScopeError("RISK_SCOPE", () -> riskScopes.apply(preparedRiskScopes, subprocess));
                         CentralSubprocessControlObjectiveScopeAggregateService.ApplyResult controlObjectiveScopeResult =
-                                controlObjectiveScopes.apply(preparedControlObjectiveScopes, subprocess);
+                                withScopeError("CONTROL_OBJECTIVE_SCOPE", () -> controlObjectiveScopes.apply(preparedControlObjectiveScopes, subprocess));
                         CentralSubprocessRequirementScopeAggregateService.ApplyResult requirementScopeResult =
-                                requirementScopes.apply(preparedRequirementScopes, subprocess);
+                                withScopeError("REQUIREMENT_SCOPE", () -> requirementScopes.apply(preparedRequirementScopes, subprocess));
                         canonicalControlScopes.set(controlScopeResult.canonicalRows());
                         canonicalRiskScopes.set(riskScopeResult.canonicalRows());
                         canonicalControlObjectiveScopes.set(controlObjectiveScopeResult.canonicalRows());
@@ -819,17 +829,17 @@ public class ProcessService {
                         requirementControlCoverages.validatedDeletionIds(
                                 context, entity, requirementControlCoverageChanges));
         CentralSubprocessControlScopeAggregateService.PreparedChanges preparedControlScopes =
-                controlScopes.prepare(
-                        context, entity, status, validFrom, validTo, controlScopeChanges, coverageDeletions);
+                withScopeError("CONTROL_SCOPE", () -> controlScopes.prepare(
+                        context, entity, status, validFrom, validTo, controlScopeChanges, coverageDeletions));
         CentralSubprocessRiskScopeAggregateService.PreparedChanges preparedRiskScopes =
-                riskScopes.prepare(
-                        context, entity, status, validFrom, validTo, riskScopeChanges, coverageDeletions);
+                withScopeError("RISK_SCOPE", () -> riskScopes.prepare(
+                        context, entity, status, validFrom, validTo, riskScopeChanges, coverageDeletions));
         CentralSubprocessControlObjectiveScopeAggregateService.PreparedChanges preparedControlObjectiveScopes =
-                controlObjectiveScopes.prepare(
-                        context, entity, status, validFrom, validTo, controlObjectiveScopeChanges, coverageDeletions);
+                withScopeError("CONTROL_OBJECTIVE_SCOPE", () -> controlObjectiveScopes.prepare(
+                        context, entity, status, validFrom, validTo, controlObjectiveScopeChanges, coverageDeletions));
         CentralSubprocessRequirementScopeAggregateService.PreparedChanges preparedRequirementScopes =
-                requirementScopes.prepare(
-                        context, entity, status, validFrom, validTo, requirementScopeChanges, coverageDeletions);
+                withScopeError("REQUIREMENT_SCOPE", () -> requirementScopes.prepare(
+                        context, entity, status, validFrom, validTo, requirementScopeChanges, coverageDeletions));
         CentralSubprocessRiskControlCoverageAggregateService.PreparedChanges preparedRiskControlCoverages =
                 riskControlCoverages.prepare(
                         context, entity, status, preparedRiskScopes, preparedControlScopes,
@@ -875,13 +885,13 @@ public class ProcessService {
         CentralSubprocessRequirementControlCoverageAggregateService.ApplyResult requirementControlCoverageResult =
                 requirementControlCoverages.apply(preparedRequirementControlCoverages, saved);
         CentralSubprocessControlScopeAggregateService.ApplyResult controlScopeResult =
-                controlScopes.apply(preparedControlScopes, saved);
+                withScopeError("CONTROL_SCOPE", () -> controlScopes.apply(preparedControlScopes, saved));
         CentralSubprocessRiskScopeAggregateService.ApplyResult riskScopeResult =
-                riskScopes.apply(preparedRiskScopes, saved);
+                withScopeError("RISK_SCOPE", () -> riskScopes.apply(preparedRiskScopes, saved));
         CentralSubprocessControlObjectiveScopeAggregateService.ApplyResult controlObjectiveScopeResult =
-                controlObjectiveScopes.apply(preparedControlObjectiveScopes, saved);
+                withScopeError("CONTROL_OBJECTIVE_SCOPE", () -> controlObjectiveScopes.apply(preparedControlObjectiveScopes, saved));
         CentralSubprocessRequirementScopeAggregateService.ApplyResult requirementScopeResult =
-                requirementScopes.apply(preparedRequirementScopes, saved);
+                withScopeError("REQUIREMENT_SCOPE", () -> requirementScopes.apply(preparedRequirementScopes, saved));
         canonicalControlScopes.set(controlScopeResult.canonicalRows());
         canonicalRiskScopes.set(riskScopeResult.canonicalRows());
         canonicalControlObjectiveScopes.set(controlObjectiveScopeResult.canonicalRows());
@@ -1009,14 +1019,14 @@ public class ProcessService {
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public List<CentralSubprocessEntity> lockControlObjectiveSubprocesses(
-            RevisionExecutionContext context, List<InitialSubprocess> selections) {
+            RevisionExecutionContext context, List<ControlObjectiveSubprocessSelection> selections) {
         if (selections == null || selections.isEmpty()) return List.of();
         mutationGuard.requireHierarchyGuard(context, MasterDataHierarchyKey.PROCESS);
         var ordered = new TreeMap<UUID, Long>();
         for (var selection : selections) {
             if (ordered.putIfAbsent(selection.subprocessId(), requireVersion(selection.version())) != null) {
                 throw new UnprocessableEntityException("CONTROL_OBJECTIVE_SCOPE_CHANGE_INVALID",
-                        "error.masterdata.controlObjectiveScope.invalidChange", "Duplicate Subprocess in initial scopes");
+                        "error.masterdata.controlObjectiveScope.invalidChange", "Duplicate Subprocess selection");
             }
         }
         List<CentralSubprocessEntity> locked = new ArrayList<>();
@@ -1030,14 +1040,14 @@ public class ProcessService {
     }
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
-    public List<RevisionContentResult> attachCreatedControlObjective(
+    public List<RevisionContentResult> attachControlObjective(
             RevisionExecutionContext context, List<CentralSubprocessEntity> lockedSubprocesses,
             CentralControlObjectiveEntity objective) {
         List<RevisionContentResult> contents = new ArrayList<>();
         for (var subprocess : lockedSubprocesses) {
             LocalDate from = latestStart(subprocess.getValidFrom(), objective.getValidFrom());
             LocalDate to = earliestEnd(subprocess.getValidTo(), objective.getValidTo());
-            var prepared = controlObjectiveScopes.prepareCreatedControlObjective(context, subprocess, objective, from, to);
+            var prepared = controlObjectiveScopes.prepareControlObjectiveAttachment(context, subprocess, objective, from, to);
             long version = subprocess.getVersion();
             JsonNode before = subprocessSnapshot(subprocess);
             subprocess.scopesChanged(actorProvider.currentActorId(), Instant.now(clock));

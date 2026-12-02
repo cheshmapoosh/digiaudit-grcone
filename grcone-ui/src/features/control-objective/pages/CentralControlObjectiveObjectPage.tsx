@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useMasterDataAccess } from "@/features/master-data/security/masterDataAccess";
 import type { ProcessNode } from "@/features/process/domain/process.model";
+import { intersectValidity } from "@/features/process/domain/subprocessScopeValidity";
 import { CatalogActionButton as Button } from "@/shared/components/CatalogActionButton";
 import { Text, ObjectStatus, Input, Label, MessageStrip, Option, Select, Tab, TextArea } from "@ui5/webcomponents-react";
 
@@ -18,15 +19,7 @@ import {
 } from "@/features/document";
 import type { CatalogActionPermissions } from "@/features/central-catalog/security/catalogPermissions";
 import {
-  ControlObjectiveAccountGroupsTab,
-  EMPTY_CONTROL_OBJECTIVE_CLASSIFICATION_DRAFT_STATE,
-  useControlObjectiveAccountGroupPermissions,
-  type ControlObjectiveAccountGroupClassification,
-  type ControlObjectiveClassificationDraftState,
-} from "@/features/control-objective-account-group";
-import {
   ControlObjectiveSubprocessScopesTab,
-  InitialControlObjectiveSubprocessesTab,
   useControlObjectiveScopePermissions,
 } from "@/features/control-objective-scope";
 import { DetailTabContainer } from "@/shared/components/DetailTabContainer";
@@ -45,7 +38,6 @@ export type CentralControlObjectiveTabKey =
   | "general"
   | "subprocesses"
   | "risks"
-  | "accountGroups"
   | "documents";
 
 interface FormState {
@@ -135,37 +127,35 @@ export default function CentralControlObjectiveObjectPage({
   onDirtyChange,
 }: Props) {
   const { t } = useTranslation();
-  const classificationPermissions = useControlObjectiveAccountGroupPermissions();
   const scopePermissions = useControlObjectiveScopePermissions();
   const riskAssignmentPermissions = useRiskControlObjectiveAssignmentPermissions();
   const controlAccess = useMasterDataAccess("CONTROL");
-  const canSelectInitialSubprocesses = scopePermissions.create && controlAccess.manage;
+  const canSelectSubprocesses = scopePermissions.create && controlAccess.manage;
   const selectedTab = (activeTab === "subprocesses" && !scopePermissions.view)
-    || (activeTab === "risks" && !riskAssignmentPermissions.view)
-    || (activeTab === "accountGroups" && !classificationPermissions.view) ? "general" : activeTab;
+    || (activeTab === "risks" && !riskAssignmentPermissions.view) ? "general" : activeTab;
   const [form, setForm] = useState<FormState>(() => toForm(value, mode === "create"));
   const [baseline, setBaseline] = useState(() => JSON.stringify(normalized(toForm(value, mode === "create"))));
   const [validationError, setValidationError] = useState<string | null>(null);
   const [documents, setDocuments] = useState<ParentSaveDocumentDraftState>(EMPTY_PARENT_SAVE_DOCUMENT_DRAFT_STATE);
-  const [classifications, setClassifications] = useState<ControlObjectiveClassificationDraftState>(
-    EMPTY_CONTROL_OBJECTIVE_CLASSIFICATION_DRAFT_STATE,
-  );
-  const [adoptedClassifications, setAdoptedClassifications] = useState<
-  ControlObjectiveAccountGroupClassification[] | null>(null);
   const [dateDrafts, setDateDrafts] = useState({ validFrom: EMPTY_DATE_DRAFT, validTo: EMPTY_DATE_DRAFT });
   const [riskAssignmentDraft, setRiskAssignmentDraft] = useState<RiskControlObjectiveAssignmentDraftState>(EMPTY_RISK_CONTROL_OBJECTIVE_ASSIGNMENT_DRAFT_STATE);
-  const [initialSubprocesses, setInitialSubprocesses] = useState<ProcessNode[]>([]);
+  const [subprocessDrafts, setSubprocessDrafts] = useState<ProcessNode[]>([]);
   const [subprocessPickerOpen, setSubprocessPickerOpen] = useState(false);
   const scopeRef = useRef(mode === "create" ? "CREATE" : value?.id ?? "EMPTY");
 
   const readOnly = mode === "view";
   const invalidDate = !dateDrafts.validFrom.valid || !dateDrafts.validTo.valid;
+  const objectiveValidity = { validFrom: form.validFrom || null, validTo: form.validTo || null };
+  const activeObjective = form.status === "ACTIVE";
+  const subprocessError = subprocessDrafts.length === 0 ? null
+    : !canSelectSubprocesses ? t("controlObjectiveScope.errors.forbidden")
+    : !activeObjective ? t("controlObjectiveScope.errors.endpointInactive")
+    : subprocessDrafts.some(row => !intersectValidity(objectiveValidity, row))
+      ? t("controlObjective.subprocessScope.draftNoOverlap") : null;
   const generalDirty = JSON.stringify(normalized(form)) !== baseline || dateDrafts.validFrom.dirty || dateDrafts.validTo.dirty;
-  const relationsBlocked = (classifications.dirty && !classificationPermissions.create)
-    || (riskAssignmentDraft.dirty && !riskAssignmentPermissions.create)
-    || (initialSubprocesses.length > 0 && !canSelectInitialSubprocesses);
-  const dirty = generalDirty || documents.dirty || documents.uploading || classifications.dirty || riskAssignmentDraft.dirty
-    || initialSubprocesses.length > 0 || subprocessPickerOpen;
+  const relationsBlocked = (riskAssignmentDraft.dirty && !riskAssignmentPermissions.create) || Boolean(subprocessError);
+  const dirty = generalDirty || documents.dirty || documents.uploading || riskAssignmentDraft.dirty
+    || subprocessDrafts.length > 0 || subprocessPickerOpen;
   const scope = mode === "create" ? "CREATE" : value?.id ?? "EMPTY";
 
   useEffect(() => {
@@ -175,10 +165,8 @@ export default function CentralControlObjectiveObjectPage({
       setForm(next);
       setBaseline(JSON.stringify(normalized(next)));
       setDocuments(EMPTY_PARENT_SAVE_DOCUMENT_DRAFT_STATE);
-      setClassifications(EMPTY_CONTROL_OBJECTIVE_CLASSIFICATION_DRAFT_STATE);
       setRiskAssignmentDraft(EMPTY_RISK_CONTROL_OBJECTIVE_ASSIGNMENT_DRAFT_STATE);
-      setAdoptedClassifications(null);
-      setInitialSubprocesses([]);
+      setSubprocessDrafts([]);
       setSubprocessPickerOpen(false);
       setDateDrafts({ validFrom: EMPTY_DATE_DRAFT, validTo: EMPTY_DATE_DRAFT });
       scopeRef.current = scope;
@@ -217,11 +205,6 @@ export default function CentralControlObjectiveObjectPage({
       onActiveTabChange("documents");
       return false;
     }
-    if (!classifications.ready || classifications.invalid) {
-      setValidationError(t("controlObjectiveAccountGroup.validation.notReady"));
-      onActiveTabChange("accountGroups");
-      return false;
-    }
     if (!riskAssignmentDraft.ready || riskAssignmentDraft.invalid) {
       setValidationError(t("centralAssignment.validation.notReady"));
       onActiveTabChange("risks");
@@ -240,21 +223,22 @@ export default function CentralControlObjectiveObjectPage({
       validFrom: form.validFrom || null,
       validTo: form.validTo || null,
       documents: toDocumentAggregateRequest(documents),
-      accountGroupChanges: classifications.changes,
       riskAssignments: riskAssignmentDraft.changes,
     };
+    const subprocesses = subprocessDrafts.map(row => ({ subprocessId: row.id, version: row.version }));
     const payload: CreateCentralControlObjectiveCommand | UpdateCentralControlObjectiveCommand =
       mode === "create"
         ? {
             ...common,
             code: form.code.trim().toUpperCase(),
-            initialSubprocesses: initialSubprocesses.map(row => ({ subprocessId: row.id, version: row.version })),
+            initialSubprocesses: subprocesses,
           }
-        : { ...common, status: form.status, version: value?.version ?? 0 };
+        : {
+            ...common, status: form.status, version: value?.version ?? 0,
+            subprocessesToAdd: subprocesses.length ? subprocesses : undefined,
+          };
     const result = await onSubmit(payload);
     if (result) {
-      setAdoptedClassifications(result.accountGroupClassifications);
-      setClassifications(EMPTY_CONTROL_OBJECTIVE_CLASSIFICATION_DRAFT_STATE);
       setBaseline(JSON.stringify(normalized(form)));
       onDirtyChange(false);
     }
@@ -268,11 +252,9 @@ export default function CentralControlObjectiveObjectPage({
     || documents.uploading
     || documents.invalid
     || !documents.ready
-    || classifications.invalid
-    || !classifications.ready
     || riskAssignmentDraft.invalid
     || !riskAssignmentDraft.ready
-    || (!generalDirty && !documents.dirty && !classifications.dirty && !riskAssignmentDraft.dirty && !initialSubprocesses.length);
+    || (!generalDirty && !documents.dirty && !riskAssignmentDraft.dirty && !subprocessDrafts.length);
 
   return (
     <div className="controlObjectiveObjectPage">
@@ -282,8 +264,7 @@ export default function CentralControlObjectiveObjectPage({
           const key = event.detail.tab.getAttribute("data-tab-key");
           if (key === "general" || key === "documents"
             || (key === "subprocesses" && scopePermissions.view)
-            || (key === "risks" && riskAssignmentPermissions.view)
-            || (key === "accountGroups" && classificationPermissions.view)) {
+            || (key === "risks" && riskAssignmentPermissions.view)) {
             onActiveTabChange(key);
           }
         }}
@@ -291,12 +272,6 @@ export default function CentralControlObjectiveObjectPage({
         <Tab text={t("controlObjective.tabs.general")} selected={selectedTab === "general"} data-tab-key="general" />
         <Tab text={t("controlObjective.tabs.subprocesses")} selected={selectedTab === "subprocesses"} disabled={!scopePermissions.view} data-tab-key="subprocesses" />
         <Tab text={t("controlObjective.tabs.risks")} selected={selectedTab === "risks"} disabled={!riskAssignmentPermissions.view} data-tab-key="risks" />
-        <Tab
-          text={t("controlObjective.tabs.accountGroups")}
-          selected={selectedTab === "accountGroups"}
-          disabled={!classificationPermissions.view}
-          data-tab-key="accountGroups"
-        />
         <Tab text={t("controlObjective.tabs.documents")} selected={selectedTab === "documents"} data-tab-key="documents" />
       </DetailTabContainer>
 
@@ -356,30 +331,18 @@ export default function CentralControlObjectiveObjectPage({
         </div>
 
         <div className={selectedTab === "subprocesses" ? "controlObjectiveTabPanel" : "controlObjectiveTabPanel controlObjectiveTabPanelHidden"}>
-          {scopePermissions.view && mode === "create" ? (
-            <InitialControlObjectiveSubprocessesTab drafts={initialSubprocesses}
-              editable={canSelectInitialSubprocesses} busy={busy} pickerOpen={subprocessPickerOpen}
-              onDraftsChange={setInitialSubprocesses} onPickerOpenChange={setSubprocessPickerOpen} />
-          ) : null}
-          {scopePermissions.view && mode !== "create" && value?.id ? (
-            <ControlObjectiveSubprocessScopesTab controlObjectiveId={value.id} canonicalRows={value.relations?.subprocessScopes} />
+          {scopePermissions.view ? (
+            <ControlObjectiveSubprocessScopesTab controlObjectiveId={value?.id} canonicalRows={value?.relations?.subprocessScopes}
+              busy={busy} editor={readOnly ? undefined : {
+                drafts: subprocessDrafts, validity: objectiveValidity, active: activeObjective,
+                editable: canSelectSubprocesses, pickerOpen: subprocessPickerOpen, validationError: subprocessError,
+                onDraftsChange: setSubprocessDrafts, onPickerOpenChange: setSubprocessPickerOpen,
+              }} />
           ) : null}
         </div>
 
         <div className={selectedTab === "risks" ? "controlObjectiveTabPanel" : "controlObjectiveTabPanel controlObjectiveTabPanelHidden"}>
           {riskAssignmentPermissions.view ? <ControlObjectiveRiskTemplateAssignmentsTab canonicalRows={value?.relations?.riskAssignments} controlObjectiveId={value?.id ?? null} readOnly={readOnly} busy={busy} onDraftStateChange={setRiskAssignmentDraft} /> : null}
-        </div>
-
-        <div className={selectedTab === "accountGroups" ? "controlObjectiveTabPanel" : "controlObjectiveTabPanel controlObjectiveTabPanelHidden"}>
-          {classificationPermissions.view ? (
-            <ControlObjectiveAccountGroupsTab
-              controlObjectiveId={value?.id ?? null}
-              readOnly={readOnly}
-              busy={busy}
-              adoptedCanonical={adoptedClassifications ?? value?.relations?.accountGroupClassifications}
-              onDraftStateChange={setClassifications}
-            />
-          ) : null}
         </div>
 
         <div className={selectedTab === "documents" ? "controlObjectiveTabPanel" : "controlObjectiveTabPanel controlObjectiveTabPanelHidden"}>

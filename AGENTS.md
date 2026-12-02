@@ -30,6 +30,7 @@ These instructions apply to the whole repository. More specific `AGENTS.md` file
 ## Accepted Central reference Assignments (2026-10-27)
 
 - Follow `grcone-docs/master-data/accepted-corrections/2026-10-27-central-reference-assignments.md`. It authorizes exactly four typed direct Central Assignment tables and supersedes older direct-relation/count prohibitions only for those families.
+- The 2026-12-02 retirement removes the two Control and Control Objective classifications to Account Group. Follow grcone-docs/master-data/accepted-corrections/2026-12-02-retire-account-group-control-classifications.md for the forward migration and historical codes.
 - The 2026-11-09 Account Group–Risk Template approval adds a fifth typed family. Follow the Account Group Risk Template Assignment section in `grcone-docs/master-data/implementation-contract.md`.
 - Control owns Risk/Control Objective/Requirement assignments; Control Objective owns Risk assignments. They share one aggregate Save and CENTRAL Revision with Documents/classifications.
 - The later Risk Template edit correction allows its Save to edit the same Control and Control Objective pairs with both manage permissions. Follow the Risk Template Edit section in the accepted Central Reference Assignments correction for locks, versions, and Revision contents.

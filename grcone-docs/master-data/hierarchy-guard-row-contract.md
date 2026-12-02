@@ -22,7 +22,7 @@ All unrelated Conceptual, Logical, Physical, Document, Revision, Greenfield, Leg
 | Technical tables | 2 |
 | Total Master Data V2 physical tables at this decision | 47 |
 
-The later Policy simplification, Objective extension, and Global Control library extension bring the physical count to 53; the accepted 2026-10-27 four-Assignment correction brings it to 57. The 2026-10-28 Organization owner Assignment and 2026-11-09 Account Group–Risk Template Assignment bring the current count to 59. The technical table count remains two. The `OBJECTIVE` Guard row is seeded by `V1186`, and `GLOBAL_CONTROL` by `V1187`.
+The Policy, Objective and Global Control library changes bring the physical count to 53. The 2026-10-27 four-Assignment correction brings it to 57. The Organization owner, Account Group–Risk Template and Organization Global Control Assignments bring the count to 60. The two Account Group Control classification retirements in V1207 bring the current count to 58. The technical table count remains two. V1186 seeds `OBJECTIVE` and V1187 seeds `GLOBAL_CONTROL`.
 
 Approved technical tables:
 
@@ -63,7 +63,7 @@ The [2026-10-28 main-page display-order correction](accepted-corrections/2026-10
 | `REGULATION` | `central_regulation_group`, `central_regulation`, `central_regulation_requirement` | The complete Regulation family shares this Guard. |
 | `POLICY` | `central_policy_group`, `central_policy` | Policy Group and Policy structural mutations share this Guard; Policy aggregate Update acquires it even if the submitted group is unchanged. Four typed Policy relation collections add their referenced hierarchy Guards. |
 | `OBJECTIVE` | `objective` | Strategy categories and Objective create, update (including kind/parent changes), delete, and restore share this Guard. Organization Objective assignment also acquires `OBJECTIVE` and `ORGANIZATION` in lexical order. |
-| `GLOBAL_CONTROL` | `control_group`, `global_control` | Group and Global Control create, update, delete, and restore share this Guard. Global Control–Regulation link mutation also acquires `REGULATION` in lexical order. |
+| `GLOBAL_CONTROL` | `control_group`, `global_control`, `organization_global_control_assignment` | Group and Global Control create, update, delete, and restore share this Guard. Regulation link mutation also acquires `REGULATION`. Organization Global Control assignment mutation acquires `GLOBAL_CONTROL` and `ORGANIZATION` in the overall lexical order. |
 
 Future feature procedure:
 
@@ -233,9 +233,8 @@ A hierarchy slice is not accepted without evidence that:
 
 ## Central reference Assignment correction (2026-10-27)
 
-The four typed direct Assignments add no Guard key. Their commands use the existing sorted union of CONTROL, RISK and REGULATION as applicable, retaining ACCOUNT_GROUP for concurrent classification drafts. Control Objective remains non-hierarchical with a targeted row lock. Endpoint lifecycle/dependency paths and the global endpoint-row order are listed in the [accepted correction](accepted-corrections/2026-10-27-central-reference-assignments.md). No database or real concurrency verification was run for this delivery by explicit project-owner request.
+The four typed direct Assignments add no Guard key. Their commands use the existing sorted union of CONTROL, RISK and REGULATION as applicable. Control Objective remains non-hierarchical with a targeted row lock. Endpoint lifecycle/dependency paths and the global endpoint-row order are listed in the [accepted correction](accepted-corrections/2026-10-27-central-reference-assignments.md). No database or real concurrency verification was run for this delivery by explicit project-owner request.
 
 The Account Group–Risk Template Assignment also uses the existing keys. Account
 Group Create/Update adds `RISK` to the sorted `ACCOUNT_GROUP` Guard union when
-assignment drafts are present, retaining `CONTROL` for Control classification
-drafts. Each endpoint's Delete checks links under its existing hierarchy Guard.
+assignment drafts are present. Each endpoint's Delete checks links under its existing hierarchy Guard.

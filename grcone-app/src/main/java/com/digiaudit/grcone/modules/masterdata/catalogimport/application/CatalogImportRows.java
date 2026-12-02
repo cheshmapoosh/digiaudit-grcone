@@ -59,7 +59,7 @@ import com.digiaudit.grcone.modules.masterdata.catalogimport.application.Catalog
 @Component
 class CatalogImportRows {
   private static final Set<Column> REQUIRED = EnumSet.of(
-      ORGANIZATION_TYPE, GLOBAL_CONTROL_TYPE, TEST_REQUIRED, RISK_TYPE, POLICY_TYPE,
+      ORGANIZATION_TYPE, TEST_REQUIRED, RISK_TYPE, POLICY_TYPE,
       ACCOUNT_IMPORTANCE, REASONABLE_ASSURANCE);
 
   private final CatalogCommandSupport support;
@@ -178,12 +178,12 @@ class CatalogImportRows {
       return option;
     }
     String normalized = switch (field) {
-      case OBJECTIVE_TYPE, GLOBAL_CONTROL_TYPE -> value.toUpperCase(Locale.ROOT);
+      case OBJECTIVE_TYPE -> value.toUpperCase(Locale.ROOT);
       default -> value;
     };
     boolean tooLong = switch (field) {
       case LOCATION, OBJECTIVE_CLASS, RESPONSIBLE_ORGANIZATION -> normalized.length() > 255;
-      case OBJECTIVE_TYPE, GLOBAL_CONTROL_TYPE -> normalized.getBytes(StandardCharsets.UTF_8).length > 64;
+      case OBJECTIVE_TYPE -> normalized.getBytes(StandardCharsets.UTF_8).length > 64;
       case EVENT_DESCRIPTION -> normalized.length() > 1000;
       default -> false;
     };
@@ -239,7 +239,7 @@ class CatalogImportRows {
       case CONTROL_GROUP -> CentralControlGroupEntity.create(id, code, title, parent, description, 0, from, to, actor, now);
       case CONTROL -> createControl(row, id, parent, actor, now);
       case GLOBAL_CONTROL_GROUP -> new ControlGroupEntity(id, code, title, description, parent, from, to, actor, now);
-      case GLOBAL_CONTROL -> new GlobalControlEntity(id, code, title, description, parent, row.text(GLOBAL_CONTROL_TYPE),
+      case GLOBAL_CONTROL -> new GlobalControlEntity(id, code, title, description, parent,
           row.value(TEST_REQUIRED, Boolean.class), from, to, actor, now);
       case RISK_CATEGORY -> CentralRiskCategoryEntity.create(id, code, title, parent, description, 0, from, to, actor, now);
       case RISK_TEMPLATE -> CentralRiskTemplateEntity.create(id, code, title, parent, row.value(RISK_TYPE, CentralRiskType.class),
@@ -293,7 +293,6 @@ class CatalogImportRows {
         case ControlGroupEntity e -> fields.put("parentId", e.getParentId());
         case GlobalControlEntity e -> {
           fields.put("controlGroupId", e.getControlGroupId());
-          fields.put("controlType", e.getControlType());
           fields.put("testRequired", e.getTestRequired());
         }
         case CentralRiskCategoryEntity e -> {

@@ -122,7 +122,6 @@ public final class CatalogImportTemplate {
       case TITLE -> kind.fa + " نمونه";
       case PARENT_CODE -> kind.requiresParent() ? sampleCode(family, kind.parentKind()) : "";
       case ORGANIZATION_TYPE -> kind == Kind.ORGANIZATION && !organizationTypes.isEmpty() ? organizationTypes.getFirst() : "";
-      case GLOBAL_CONTROL_TYPE -> kind == Kind.GLOBAL_CONTROL ? "DETECTIVE" : "";
       case TEST_REQUIRED -> kind == Kind.GLOBAL_CONTROL ? "خیر" : "";
       case REASONABLE_ASSURANCE -> kind == Kind.ACCOUNT_GROUP ? "خیر" : "";
       case ACCOUNT_IMPORTANCE, POLICY_TYPE, RISK_TYPE ->

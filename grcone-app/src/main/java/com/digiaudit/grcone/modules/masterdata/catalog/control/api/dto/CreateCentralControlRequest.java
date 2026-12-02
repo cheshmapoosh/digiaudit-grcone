@@ -2,7 +2,6 @@ package com.digiaudit.grcone.modules.masterdata.catalog.control.api.dto;
 
 import com.digiaudit.grcone.modules.document.api.dto.DocumentAggregateBatchRequest;
 import com.digiaudit.grcone.modules.masterdata.catalog.control.domain.enums.*;
-import com.digiaudit.grcone.modules.masterdata.classification.controlaccountgroup.api.dto.CentralControlAccountGroupChangeRequest;
 import com.digiaudit.grcone.modules.masterdata.assignment.riskcontrol.api.dto.CentralRiskControlAssignmentChangeRequest;
 import com.digiaudit.grcone.modules.masterdata.assignment.controlcontrolobjective.api.dto.CentralControlControlObjectiveAssignmentChangeRequest;
 import com.digiaudit.grcone.modules.masterdata.assignment.requirementcontrol.api.dto.CentralRequirementControlAssignmentChangeRequest;
@@ -36,7 +35,6 @@ public record CreateCentralControlRequest(
     LocalDate validFrom,
     LocalDate validTo,
     @Valid DocumentAggregateBatchRequest documents,
-    @Valid List<CentralControlAccountGroupChangeRequest> accountGroupChanges,
     @Valid List<CentralRiskControlAssignmentChangeRequest> riskAssignments,
     @Valid List<CentralControlControlObjectiveAssignmentChangeRequest> controlObjectiveAssignments,
     @Valid List<CentralRequirementControlAssignmentChangeRequest> requirementAssignments,

@@ -2,7 +2,7 @@
 
 ## Catalog authority and count rule
 
-This catalog includes the approved Policy simplification correction and its [migration runbook](policy-simplification-migration.md), plus the approved Objective and Global Control library extensions. It has 56 active business tables, one retained unmapped historical table (`central_policy_version`), and two technical tables for a total of 59 physical Master Data tables. This includes five typed Central reference Assignments and the [Organization owner Assignment](accepted-corrections/2026-10-28-organization-owner-assignments.md). Administrative dataset/User Management and the two Basic Data type dictionaries are outside this Master Data count.
+This catalog includes the approved Policy simplification correction and its [migration runbook](policy-simplification-migration.md), plus the approved Objective and Global Control library extensions. It has 55 active business tables, one retained unmapped historical table (`central_policy_version`), and two technical tables for a total of 58 physical Master Data tables. This includes five typed Central reference Assignments, the [Organization owner Assignment](accepted-corrections/2026-10-28-organization-owner-assignments.md) and the Organization Global Control Assignment. Administrative dataset/User Management and the two Basic Data type dictionaries are outside this Master Data count.
 
 Authoritative source files: `GRC_Master_Data_Logical_Model_Final_FA.docx` and `GRC_Master_Data_Physical_Design_Reference_FA.docx`; business meaning is cross-checked against `GRC_Master_Data_Reference_Conceptual_Model_FA.docx`.
 
@@ -78,8 +78,8 @@ Stored codes are stable uppercase ASCII values stored in `VARCHAR2(32 BYTE)`. Ev
 | `CENTRAL_POLICY_ORG` | `central_policy_organization_scope` | `CENTRAL` |
 | `CENTRAL_POLICY_CONTROL` | `central_policy_control_scope` | `CENTRAL` |
 | `CENTRAL_POLICY_REQUIREMENT` | `central_policy_requirement_scope` | `CENTRAL` |
-| `CENTRAL_CONTROL_ACCOUNT_GROUP` | `central_control_account_group` | `CENTRAL` |
-| `CENTRAL_OBJECTIVE_ACCOUNT_GROUP` | `central_control_objective_account_group` | `CENTRAL` |
+| `CENTRAL_CONTROL_ACCOUNT_GROUP` | `central_control_account_group` (retired) | Historical CENTRAL Revision only |
+| `CENTRAL_OBJECTIVE_ACCOUNT_GROUP` | `central_control_objective_account_group` (retired) | Historical CENTRAL Revision only |
 | `CENTRAL_RISK_CONTROL_ASG` | `central_risk_control_assignment` | `CENTRAL` |
 | `CENTRAL_RISK_OBJECTIVE_ASG` | `central_risk_control_objective_assignment` | `CENTRAL` |
 | `CENTRAL_CONTROL_OBJECTIVE_ASG` | `central_control_control_objective_assignment` | `CENTRAL` |
@@ -146,8 +146,8 @@ Revision Entity Type rules:
 | `CENTRAL_POLICY_ORG` | `central_policy_organization_scope` | Normal Master Data |
 | `CENTRAL_POLICY_CONTROL` | `central_policy_control_scope` | Normal Master Data |
 | `CENTRAL_POLICY_REQUIREMENT` | `central_policy_requirement_scope` | Normal Master Data |
-| `CENTRAL_CONTROL_ACCOUNT_GROUP` | `central_control_account_group` | Normal Master Data |
-| `CENTRAL_OBJECTIVE_ACCOUNT_GROUP` | `central_control_objective_account_group` | Normal Master Data |
+| `CENTRAL_CONTROL_ACCOUNT_GROUP` | `central_control_account_group` (retired) | Historical Document Link code |
+| `CENTRAL_OBJECTIVE_ACCOUNT_GROUP` | `central_control_objective_account_group` (retired) | Historical Document Link code |
 | `CENTRAL_RISK_CONTROL_COV` | `central_subprocess_risk_control_coverage` | Normal Master Data |
 | `CENTRAL_RISK_OBJECTIVE_COV` | `central_subprocess_risk_control_objective_coverage` | Normal Master Data |
 | `CENTRAL_CONTROL_OBJECTIVE_COV` | `central_subprocess_control_control_objective_coverage` | Normal Master Data |
@@ -235,7 +235,7 @@ Document Link Target Type rules:
 
 **Fields.** `ID`; normal definition lifecycle `L+V`. The approved model explicitly excludes an objective text field and a direct policy/regulation relationship from this definition.
 
-**Keys and relationships.** PK: `id`. The Final Logical Model leaves the detailed control business key and descriptive attributes to compatible detailed design; its permitted relationships are typed scope, typed coverage, and `central_control_account_group`.
+**Keys and relationships.** PK: `id`. The Final Logical Model leaves the detailed control business key and descriptive attributes to compatible detailed design; its permitted relationships are typed scopes, coverage, and direct assignments.
 
 **Composite FKs.** None on the definition. Composite same-subprocess keys are owned by coverage tables.
 
@@ -253,7 +253,7 @@ Document Link Target Type rules:
 
 **Fields.** `ID`; normal definition lifecycle `L+V`.
 
-**Keys and relationships.** PK: `id`. Detailed business-key attributes are not enumerated by the Final Logical Model. It participates through typed objective scope, typed risk/objective and control/objective coverage, and `central_control_objective_account_group`.
+**Keys and relationships.** PK: `id`. Detailed business-key attributes are not enumerated by the Final Logical Model. It participates through typed objective scopes, coverage, and direct assignments.
 
 **Composite FKs.** None on the definition.
 
@@ -565,41 +565,9 @@ Document Link Target Type rules:
 
 **Lifecycle, validity, and lock.** Shared nullable validity, soft deletion, audit, and optimistic-version rules. Changed only by Policy Create/Edit under `ORGANIZATION` and `POLICY` Guards.
 
-### 22. `central_control_account_group`
+### 22–23. Retired Account Group Control classifications
 
-**Purpose and family.** Typed direct Central classification connecting one Control to one Account Group.
-
-**Fields.** `ID`; `control_id RAW(16) NOT NULL`; `account_group_id RAW(16) NOT NULL`; lifecycle/audit/lock profile `L+V` for the stored business classification.
-
-**Keys and relationships.** PK: `id`. Business key: unique `(control_id, account_group_id)`. FKs: `control_id -> central_control(id)` and `account_group_id -> central_account_group(id)`.
-
-**Composite FKs.** None.
-
-**Lifecycle, validity, and lock.** `L+V`; `version` protects classification changes.
-
-**Constraints and indexes.** Unique pair; indexes on both FKs unless the unique index covers the query path. No JSON, assertion, account-range, or implicit Scope structure is permitted.
-
-**Mutability and Revision.** Central-only through a Central revision; changes are not inferred from the customer account-group form.
-
-**Authority / non-invention note.** Final Logical Model §5-2 and §7; Conceptual Model direct classification rule.
-
-### 23. `central_control_objective_account_group`
-
-**Purpose and family.** Typed direct Central classification connecting one Control Objective to one Account Group.
-
-**Fields.** `ID`; `control_objective_id RAW(16) NOT NULL`; `account_group_id RAW(16) NOT NULL`; `L+V`.
-
-**Keys and relationships.** PK: `id`. Business key: unique `(control_objective_id, account_group_id)`. FKs: `control_objective_id -> central_control_objective(id)` and `account_group_id -> central_account_group(id)`.
-
-**Composite FKs.** None.
-
-**Lifecycle, validity, and lock.** `L+V`; `version` is the lock.
-
-**Constraints and indexes.** Unique pair and FK indexes; no JSON/multi-value relationship and no Subprocess–Account Group Scope.
-
-**Mutability and Revision.** Central-only through a Central revision.
-
-**Authority / non-invention note.** Final Logical Model §5-2 and §7; Conceptual Model account-group source-path semantics are read derivation, not a separate table.
+V1207 drops the two original classification tables. Their Revision codes still decode historical snapshots. See the [retirement contract](accepted-corrections/2026-12-02-retire-account-group-control-classifications.md).
 
 ### 24. `central_subprocess_risk_control_coverage`
 
@@ -1061,12 +1029,14 @@ This extension follows the current Oracle V2 runtime and Flyway profile. Postgre
 | Table | Purpose | Keys and relationships |
 | --- | --- | --- |
 | `control_group` | Hierarchical grouping for Global Controls. | Unique code; nullable self-FK `parent_id`; `GLOBAL_CONTROL` Guard. |
-| `global_control` | Reusable enterprise control definition with type, validity, and test-required flag. | Unique code; required FK `control_group_id`; `GLOBAL_CONTROL` Guard. |
+| `global_control` | Reusable enterprise control definition with validity and a test-required flag. | Unique code; required FK `control_group_id`; `GLOBAL_CONTROL` Guard. |
 | `global_control_regulation` | Typed many-to-many link to existing Regulation/Law. | Unique `(global_control_id, regulation_id)`; FKs to `global_control` and `central_regulation`; `GLOBAL_CONTROL` and `REGULATION` Guards for link mutation. |
 
-This library is separate from `central_control`, `central_control_group`, and `central_control_objective`. It introduces no Global Control Scope or organization assignment.
+The [Organization Global Control correction](accepted-corrections/2026-12-02-organization-global-controls.md) adds `organization_global_control_assignment` through V1206. Composite Organization and Global Control FKs enforce profile ownership. The unique `(profile_id, organization_id, global_control_id)` key covers removed pairs. Active assignments protect both endpoints from deletion.
 
 `V1188__global_control_document_target.sql` adds `GLOBAL_CONTROL` to the existing typed Document Link target constraint. Global Control Create/Update finalizes Document drafts inside the guarded aggregate transaction.
+
+`V1209__drop_global_control_type.sql` drops `global_control.control_type` after confirming each stored value is recoverable from the same control's existing Revision Content.
 
 ## Original numbered catalog count and current extension
 
@@ -1086,7 +1056,9 @@ This library is separate from `central_control`, `central_control_group`, and `c
 | Central reference Assignment business tables | 4 |
 | Organization owner Assignment business table | 1 |
 | Account Group–Risk Template Assignment business table | 1 |
-| **Current physical Master Data tables** | **59** |
+| Organization Global Control Assignment business table | 1 |
+| Retired Account Group Control classification tables | −2 |
+| **Current physical Master Data tables** | **58** |
 
 The contiguous original numbered business list starts at `01` and ends at `45` exactly once; `T1` and `T2` are outside it. The Policy simplification correction retains one historical table, and the Objective extension adds two typed business tables, the Global Control library adds three, and the accepted Central reference Assignment correction adds four.
 

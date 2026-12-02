@@ -2,6 +2,7 @@ import { CatalogFormGrid } from "@/shared/components/CatalogFormGrid";
 import { CatalogParentHeader } from "@/shared/components/CatalogParentHeader";
 import { DialogFooter } from "@/shared/components/DialogFooter";
 import { RequirementControlAssignmentsTab, useRequirementControlAssignmentPermissions } from "@/features/requirement-control-assignment";
+import type { CentralControlSummary } from "@/features/control/domain/centralControl.model";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { CatalogActionButton as Button } from "@/shared/components/CatalogActionButton";
@@ -27,6 +28,7 @@ import type {
   CentralRegulationNodeType,
   RegulationParentCandidate,
   CentralRegulationRequirementSummary,
+  RequirementControlSelection,
 } from "../domain/centralRegulation.model";
 
 export type CentralRegulationObjectMode = "create" | "view" | "edit";
@@ -45,6 +47,7 @@ export interface CentralRegulationObjectDraft {
   definitionDirty: boolean;
   documentsDirty: boolean;
   requirementChanges: RegulationRequirementChange[];
+  controlsToAdd: RequirementControlSelection[];
 }
 
 interface FormState {
@@ -172,6 +175,8 @@ export default function CentralRegulationObjectPage({
   const [requirementsReady, setRequirementsReady] = useState(true);
   const [requirementsDirty, setRequirementsDirty] = useState(false);
   const [requirementChanges, setRequirementChanges] = useState<RegulationRequirementDraft[]>([]);
+  const [controlDrafts, setControlDrafts] = useState<CentralControlSummary[]>([]);
+  const [controlPickerOpen, setControlPickerOpen] = useState(false);
   const [documents, setDocuments] = useState<ParentSaveDocumentDraftState>(
     EMPTY_PARENT_SAVE_DOCUMENT_DRAFT_STATE,
   );
@@ -188,8 +193,11 @@ export default function CentralRegulationObjectPage({
     dateDrafts.validFrom.dirty ||
     dateDrafts.validTo.dirty;
   const dirty = definitionDirty || documents.dirty || documents.uploading
-    || requirementsPending || requirementsDirty || requirementChanges.length > 0;
+    || requirementsPending || requirementsDirty || requirementChanges.length > 0
+    || controlPickerOpen || controlDrafts.length > 0;
   const canChangeStatus = mode === "edit" && permissions.lifecycle;
+  const canSelectControls = mode === "edit" && permissions.update && assignmentPermissions.create;
+  const controlsNotReady = controlPickerOpen || (controlDrafts.length > 0 && (!canSelectControls || form.status !== "ACTIVE"));
 
   useEffect(() => {
     if (scopeRef.current === scope && dirty) return;
@@ -201,6 +209,8 @@ export default function CentralRegulationObjectPage({
       setDateDrafts({ validFrom: EMPTY_DATE_DRAFT, validTo: EMPTY_DATE_DRAFT });
       setValidationError(null);
       setRequirementChanges([]);
+      setControlDrafts([]);
+      setControlPickerOpen(false);
       setRequirementsPending(false);
       setRequirementsReady(true);
       setRequirementsDirty(false);
@@ -224,7 +234,7 @@ export default function CentralRegulationObjectPage({
 
   const validate = () => {
     if (!form.code.trim()) {
-      setValidationError(t("regulation.validation.codeRequired"));
+      setValidationError(t(nodeType === "GROUP" ? "regulation.validation.groupCodeRequired" : "regulation.validation.codeRequired"));
       return false;
     }
     if (!form.title.trim()) {
@@ -259,6 +269,10 @@ export default function CentralRegulationObjectPage({
       onActiveTabChange("requirements");
       return false;
     }
+    if (controlsNotReady) {
+      onActiveTabChange("controls");
+      return false;
+    }
     setValidationError(null);
     return true;
   };
@@ -277,6 +291,7 @@ export default function CentralRegulationObjectPage({
       definitionDirty,
       documentsDirty: documents.dirty,
       requirementChanges: nodeType === "REGULATION" ? toRegulationRequirementChanges(requirementChanges) : [],
+      controlsToAdd: controlDrafts.map(control => ({ controlId: control.id, version: control.version })),
     };
     if (await onSubmit(draft)) {
       setBaseline(JSON.stringify(normalized(form)));
@@ -291,12 +306,12 @@ export default function CentralRegulationObjectPage({
         ? "regulation"
         : "requirement";
   const saveDisabled =
-    busy || requirementsPending || !requirementsReady ||
+    busy || requirementsPending || !requirementsReady || controlsNotReady ||
     invalidDate ||
     documents.uploading ||
     documents.invalid ||
     !documents.ready ||
-    (!definitionDirty && !documents.dirty && !requirementChanges.length);
+    (!definitionDirty && !documents.dirty && !requirementChanges.length && !controlDrafts.length);
   const displayedStatus = mode === "create" ? "ACTIVE" : readOnly ? value?.status ?? form.status : form.status;
 
   return (
@@ -359,7 +374,7 @@ export default function CentralRegulationObjectPage({
             }
           >
             <CatalogFormGrid className={nodeType === "GROUP" ? "regulationFormGrid modalTwoColumnGrid" : "regulationFormGrid"}>
-              <Field label={t("regulation.fields.code")} required>
+              <Field label={t(nodeType === "GROUP" ? "regulation.fields.groupCode" : "regulation.fields.code")} required>
                 {readOnly ? <Text className="objectPageValue">{(form.code) || "—"}</Text> : <Input
                   value={form.code}
                   readonly={mode !== "create"}
@@ -451,7 +466,11 @@ export default function CentralRegulationObjectPage({
             }
           >
             {nodeType === "REQUIREMENT" && value?.id && assignmentPermissions.view ? (
-              <RequirementControlAssignmentsTab requirementId={value.id} />
+              <RequirementControlAssignmentsTab requirementId={value.id} edit={canSelectControls ? {
+                drafts: controlDrafts, onChange: setControlDrafts,
+                pickerOpen: controlPickerOpen, onPickerOpenChange: setControlPickerOpen,
+                busy, active: form.status === "ACTIVE",
+              } : undefined} />
             ) : null}
           </div>
 

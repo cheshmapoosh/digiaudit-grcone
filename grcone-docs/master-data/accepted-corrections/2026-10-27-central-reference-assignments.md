@@ -71,8 +71,14 @@ Any non-DELETED Assignment blocks deletion of either definition, including INACT
 - Control owns editable Risks, Requirements and Control Objectives assignment tabs in Create/Edit.
 - Control Objective owns editable Risks and read-only inverse Controls.
 - Risk Template Control Center shows separate read-only inverse Controls and Control Objectives.
-- Requirement Controls is a read-only inverse list.
+- Requirement Controls is read-only in View. Standalone Requirement Edit can select existing Controls as described in the Requirement Edit correction.
 - Inverse rows link to the owner. View is read-only. Selection/validity/lifecycle/delete/restore work is held as typed local drafts until owner Save. Pending selections and invalid visible date drafts participate in dirty/navigation protection and Save readiness.
+
+### Requirement Edit correction
+
+The standalone Requirement Edit form stages additions of existing Controls and submits their IDs and versions with its main Save. This requires GOVERNANCE and CONTROL manage access. The existing Control–Requirement Assignment row is created or reactivated when both definitions are active. Reactivation preserves existing assignment validity. Active pairs are excluded from selection and duplicate requests are rejected.
+
+Requirement Update acquires CONTROL then REGULATION, locks selected Controls by ID before locking the Requirement, and locks each occupied pair after the endpoint locks. Requirement changes, Documents, touched Control versions and Assignment changes share one transaction and one CENTRAL Revision, with Requirement content first. The nested Requirements tab on the Regulation form and the existing Control Save retain their respective contracts.
 - Tables show related name/code/status/validity and relationship status/validity. No Organization, Subprocess or Scope column is shown. No Assignment feature is labeled Coverage. The shared CoverageInverseTable used for Control Objective Scope remains intact.
 
 ## Verification scope for this delivery

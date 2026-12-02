@@ -39,14 +39,14 @@ export interface CentralRiskTemplateSummary {
   sortOrder: number;
   status: CentralRiskStatus;
   version: number;
+  validFrom: string | null;
+  validTo: string | null;
 }
 
 export interface CentralRiskTemplateDetail extends CentralRiskTemplateSummary {
   controlAssignments?: RiskControlAssignment[];
   controlObjectiveAssignments?: RiskControlObjectiveAssignment[];
   description: string | null;
-  validFrom: string | null;
-  validTo: string | null;
   createdAt: string;
   createdBy: string;
   updatedAt: string;

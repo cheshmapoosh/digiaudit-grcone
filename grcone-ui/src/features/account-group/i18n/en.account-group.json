@@ -18,8 +18,6 @@
       "title": "Edit Account Group"
     },
     "tabs": {
-      "controls": "Controls",
-      "controlObjectives": "Control Objectives",
       "general": "General Information",
       "risks": "Risks",
       "documents": "Documents"
@@ -87,7 +85,7 @@
       "update": "Failed to update the account group.",
       "delete": "Failed to delete the account group.",
       "duplicateCode": "This code is already in use.",
-      "duplicateClassification": "This classification already exists for the account group.",
+      "duplicateAssignment": "This risk assignment already exists for the account group.",
       "notFound": "The requested account group was not found.",
       "versionConflict": "The record was changed by another user. Reload and try again.",
       "invalidParent": "The selected parent hierarchy is invalid.",

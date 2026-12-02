@@ -23,6 +23,7 @@ public record CreateOrganizationRequest(
         UUID organizationTypeId,
         UUID parentOrganizationId,
         java.util.List<@NotNull @Valid OrganizationOwnerChange> ownerAssignments,
+        java.util.List<@NotNull UUID> globalControlIds,
         java.util.List<@NotNull @Valid ContextChange> subprocesses,
         java.util.List<@NotNull @Valid ControlChange> localControlScopeChanges,
         java.util.List<@NotNull @Valid RiskChange> localRiskScopeChanges,

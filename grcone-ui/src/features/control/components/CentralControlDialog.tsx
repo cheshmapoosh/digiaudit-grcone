@@ -5,6 +5,7 @@ import { useCatalogActionPermissions } from "@/features/central-catalog/security
 import { toDocumentAggregateDraftError, type DocumentAggregateDraftError } from "@/features/document";
 import { ModalDialogHeader } from "@/shared/components/ModalDialogHeader";
 import { useDialogOpenAfterRender } from "@/shared/hooks/useDialogOpenAfterRender";
+import type { ProcessNode } from "@/features/process/domain/process.model";
 import CentralControlObjectPage, { type CentralControlObjectMode, type CentralControlTabKey } from "../pages/CentralControlObjectPage";
 import type { CentralControlDetail, CentralControlGroupSummary, CreateCentralControlCommand, UpdateCentralControlCommand } from "../domain/centralControl.model";
 import { centralControlApi } from "../infra/centralControl.api.repo";
@@ -12,7 +13,7 @@ import "../control.css";
 
 interface Props {
   controlId: string | null;
-  initialSubprocess?: { subprocessId: string; version: number };
+  initialSubprocess?: ProcessNode;
   onClose: () => void;
   onDirtyChange: (dirty: boolean) => void;
   onSaved: () => Promise<void>;
@@ -51,7 +52,7 @@ export default function CentralControlDialog({ controlId, initialSubprocess, onC
     setSaving(true); setError(null); setDocumentError(null);
     try {
       const result = mode === "create"
-        ? await centralControlApi.create({ ...payload as CreateCentralControlCommand, initialSubprocess })
+        ? await centralControlApi.create(payload as CreateCentralControlCommand)
         : await centralControlApi.update(value!.id, payload as UpdateCentralControlCommand);
       onDirtyChange(false);
       setValue({ ...result.entity, relations: result }); setMode("view");
@@ -66,7 +67,7 @@ export default function CentralControlDialog({ controlId, initialSubprocess, onC
         CONTROL_SCOPE_VALIDITY_OUTSIDE_ENDPOINTS: "controlScope.errors.validityOutsideEndpoints",
         DATE_RANGE_INVALID: "process.errors.controlValidityDisjoint",
         SUBPROCESS_NOT_FOUND: "process.errors.notFound", CONTROL_SCOPE_ENDPOINT_NOT_FOUND: "controlScope.errors.notFound",
-        FORBIDDEN: "controlScope.errors.forbidden",
+        FORBIDDEN: "controlScope.errors.forbidden", MASTER_DATA_ACCESS_DENIED: "common.dataAccessRequired",
         HIERARCHY_BUSY: "process.errors.hierarchyBusy",
       };
       setDocumentError(toDocumentAggregateDraftError(failure));
@@ -84,10 +85,12 @@ export default function CentralControlDialog({ controlId, initialSubprocess, onC
     <ModalDialogHeader title={title} onClose={close} />
     <div data-catalog-dialog-content className="controlDialogContent">
       {loading ? <BusyIndicator active /> : !loaded ? <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip> :
-        mode === "create" && !creationGroupId
-          ? <MessageStrip design="Information" hideCloseButton>{t("control.create.subprocessGroupContext")}</MessageStrip> :
+        mode === "create" && groups.length === 0
+          ? <MessageStrip design="Information" hideCloseButton>{t("control.create.noControlGroups")}</MessageStrip> :
         <CentralControlObjectPage key={`${mode}:${value?.id ?? "new"}`} mode={mode} value={value}
-          initialControlGroupId={creationGroupId} groups={groups} activeTab={activeTab} busy={saving}
+          initialControlGroupId={creationGroupId} initialSubprocess={initialSubprocess}
+          allowControlGroupSelection={Boolean(initialSubprocess) && groups.length > 1}
+          groups={groups} activeTab={activeTab} busy={saving}
           permissions={permissions} error={error} documentError={documentError}
           onErrorClose={() => setError(null)} onSubmit={submit} onCancel={close}
           onEdit={() => { onDirtyChange(false); setMode("edit"); }} onActiveTabChange={setActiveTab}

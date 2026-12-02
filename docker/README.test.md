@@ -139,7 +139,7 @@ and `test.env` files require no edits.
 ## Endpoints and data
 
 - Application: <http://localhost:8080>
-- Oracle: `localhost:1521`, service `FREEPDB1`, user `GRCONE`, password `grcone`
+- Oracle: `localhost:11521`, service `FREEPDB1`, user `GRCONE`, password `grcone`
 - MinIO API: <http://localhost:9000> by default
 - MinIO Console: <http://localhost:9001> by default
 - MinIO user/password: `minioadmin` / `minioadmin`

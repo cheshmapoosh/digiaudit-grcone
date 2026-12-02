@@ -7,7 +7,7 @@ import com.digiaudit.grcone.modules.masterdata.catalog.controlobjective.api.dto.
 import com.digiaudit.grcone.modules.masterdata.catalog.controlobjective.application.CentralControlObjectiveCommandService;
 import com.digiaudit.grcone.modules.masterdata.catalog.controlobjective.application.CentralControlObjectiveQueryService;
 import com.digiaudit.grcone.modules.masterdata.catalog.shared.api.dto.CatalogLifecycleCommandRequest;
-import com.digiaudit.grcone.modules.masterdata.classification.controlobjectiveaccountgroup.api.dto.CentralControlObjectiveAggregateMutationResponse;
+import com.digiaudit.grcone.modules.masterdata.catalog.controlobjective.api.dto.CentralControlObjectiveAggregateMutationResponse;
 import com.digiaudit.grcone.modules.masterdata.shared.api.dto.MasterDataRevisionMutationResponse;
 import jakarta.validation.Valid;
 import java.util.List;

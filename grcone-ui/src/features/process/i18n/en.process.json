@@ -42,7 +42,6 @@
       "requirements": "Requirement",
       "objectives": "Objectives",
       "controlObjectives": "Control Objectives",
-      "accountGroups": "Account Groups",
       "risks": "Risks",
       "riskTemplates": "Risk Templates",
       "documents": "Documents"
@@ -111,6 +110,13 @@
       "restore": "Failed to restore process item"
     },
     "validation": {
+      "scopeItemNoOverlap": "This item's validity dates do not overlap with the subprocess.",
+      "scopeSelectionNoOverlap": "Some selected items no longer overlap with the subprocess validity dates. Adjust the subprocess dates or remove those items.",
+      "saveBlocked": "Check the {{tab}} tab before saving. {{reason}}",
+      "openTab": "Go to {{tab}}",
+      "finishSelection": "Confirm your selection or close the selection dialog.",
+      "loadingTab": "This tab is still loading.",
+      "documentUploading": "The document upload is still in progress.",
       "codeRequired": "Code is required",
       "codeMaxBytes": "Code cannot be longer than 64 bytes",
       "titleRequired": "Name is required",

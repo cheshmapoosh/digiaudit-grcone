@@ -129,8 +129,8 @@ Current API/storage evidence: `/api/controls`, `/api/control-assignments/**`, `/
 | Control-to-Risk tab | `control_risk_link` | Risk–Control Coverage | `REMAP` | Rewire to typed Scope endpoint Coverage, central or local based on context. |
 | Control-to-Requirement tab | `control_requirement_link` | Requirement–Control Coverage | `REMAP` | Use exact Requirement Scope and Control Scope, enforcing same Subprocess/Context. |
 | Control-to-Regulation tab | `control_regulation_link` | None | `REMOVE` | Direct Control–Regulation relation is forbidden; show requirement-based coverage instead. |
-| Control-to-Account Group tab | `control_account_group_link` | `central_control_account_group` | `REMAP` | Retain relationship list/value-help visual pattern; use direct Central classification. |
-| Control Objective-to-Account Group | Customer/customer implied classification | `central_control_objective_account_group` | `ADD` | Add explicit typed classification UI absent from current generic Objective flow. |
+| Control-to-Account Group tab | `control_account_group_link` | Retired in V1207 | REMOVE | The shared classification and its modal tabs are retired. |
+| Control Objective-to-Account Group | Customer/customer implied classification | Retired in V1207 | REMOVE | The shared classification and its modal tabs are retired. |
 | Control steps | `control_step` tabs/API | None | `REMOVE` | Execution steps are not Master Data V2. |
 | Control performance plan | `control_performance_plan` tab/API | None | `DEFER_OUT_OF_SCOPE` | Do not retain in Master Data; performance/monitoring is a separate concern. |
 | Control actual owner | Customer control fields | `local_subprocess_control_scope.actual_owner_id` | `REMAP` | Display/edit only in selected Local Context, never in Central Control. |
@@ -221,8 +221,8 @@ Current API/storage evidence: `/api/account-groups`, `account_group` with JSON p
 | --- | --- | --- | --- | --- |
 | Account Group hierarchy | Current tree | `central_account_group` | `KEEP_VISUAL_REPLACE_DATA_FLOW` | Retain tree/search/value-help interaction; use typed parent FK/hierarchy commands. |
 | Account Group basic fields | Current form | `central_account_group` | `REMAP` | Keep compatible core catalog presentation only. |
-| Control classification | Current Control Account Group link | `central_control_account_group` | `REMAP` | Use direct typed Central classification UI. |
-| Control Objective classification | Customer relation | `central_control_objective_account_group` | `ADD` | Add the approved second classification UI. |
+| Control classification | Current Control Account Group link | Retired in V1207 | REMOVE | The shared classification and its modal tabs are retired. |
+| Control Objective classification | Customer relation | Retired in V1207 | REMOVE | The shared classification and its modal tabs are retired. |
 | Assertions | Customer tab / JSON payload | None | `REMOVE` | Do not introduce assertion UI or a relation table absent from final model. |
 | Account/GL ranges | Customer tab / JSON payload | None | `REMOVE` | Do not introduce ranges or JSON relation fields absent from final model. |
 | Materiality/reasonable-assurance attributes | Customer fields | None | `DEFER_OUT_OF_SCOPE` | Do not treat accounting assurance metrics as Master Data V2 structures. |

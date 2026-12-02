@@ -34,6 +34,11 @@ import { CentralControlDialog } from "@/features/control";
 import { useCatalogActionPermissions } from "@/features/central-catalog/security/catalogPermissions";
 import { useControlScopePermissions } from "@/features/control-scope/security/controlScopePermissions";
 import { processControlApi } from "../infra/processControl.api.repo";
+import { HttpError } from "@/shared/infra/http.client";
+import { controlScopeErrorMessage } from "@/features/control-scope/utils/controlScopeError";
+import { riskScopeErrorMessage } from "@/features/risk-scope/utils/riskScopeError";
+import { controlObjectiveScopeErrorMessage } from "@/features/control-objective-scope/utils/controlObjectiveScopeError";
+import { requirementScopeErrorMessage } from "@/features/requirement-scope/utils/requirementScopeError";
 import { processControlTreeId, type ProcessControlNode, type ProcessCreateType } from "../domain/processControl.model";
 import {
     toDocumentAggregateDraftError,
@@ -166,6 +171,24 @@ function mapError(
     }
 }
 
+const subprocessScopeErrors = [
+    { family: "CONTROL_SCOPE", field: "controlScopeChanges", tab: "controls", message: controlScopeErrorMessage },
+    { family: "RISK_SCOPE", field: "riskScopeChanges", tab: "riskTemplates", message: riskScopeErrorMessage },
+    { family: "CONTROL_OBJECTIVE_SCOPE", field: "controlObjectiveScopeChanges", tab: "controlObjectives", message: controlObjectiveScopeErrorMessage },
+    { family: "REQUIREMENT_SCOPE", field: "requirementScopeChanges", tab: "requirements", message: requirementScopeErrorMessage },
+] as const;
+
+function saveErrorDetails(error: unknown): string[] {
+    const data = error instanceof HttpError ? error.data as { details?: unknown } | null : null;
+    return Array.isArray(data?.details) ? data.details.filter((detail): detail is string => typeof detail === "string") : [];
+}
+
+const generalSaveErrorCodes = new Set([
+    "VALIDATION_FAILED", "VERSION_CONFLICT", "INVALID_VALIDITY_RANGE", "INVALID_SORT_ORDER",
+    "INVALID_LIFECYCLE_TRANSITION", "DUPLICATE_SUBPROCESS_CODE", "PROCESS_FOR_SUBPROCESS_NOT_FOUND",
+    "PARENT_PROCESS_NOT_FOUND", "PARENT_NOT_FOUND", "SUBPROCESS_NOT_FOUND",
+]);
+
 function resolveUiDir(): UiDir {
     if (typeof document === "undefined") {
         return "rtl";
@@ -287,7 +310,7 @@ export default function ProcessesFclShellPage() {
     const [controls, setControls] = useState<ProcessControlNode[]>([]);
     const [controlDialog, setControlDialog] = useState<{
         controlId: string | null;
-        initialSubprocess?: { subprocessId: string; version: number };
+        initialSubprocess?: ProcessNode;
     } | null>(null);
     const [leaveConfirmationOpen, setLeaveConfirmationOpen] = useState(false);
     const pendingLeaveActionRef = useRef<(() => void) | null>(null);
@@ -443,9 +466,7 @@ export default function ProcessesFclShellPage() {
                     || !controlPermissions.create || !controlScopePermissions.create) return;
                 requestObjectPageLeave(() => {
                     setControlDirty(false);
-                    setControlDialog({ controlId: null, initialSubprocess: {
-                        subprocessId: selectedItem.id, version: selectedItem.version,
-                    } });
+                    setControlDialog({ controlId: null, initialSubprocess: selectedItem });
                 });
                 return;
             }
@@ -610,16 +631,22 @@ export default function ProcessesFclShellPage() {
                 }
                 return false;
             } catch (error) {
-                setDocumentAggregateError(toDocumentAggregateDraftError(error));
-                setObjectError(
-                    mapError(
-                        error,
-                        t("process.errors.save", {
-                            defaultValue: "خطا در ذخیره آیتم فرآیندی",
-                        }),
-                        t,
-                    ),
-                );
+                const documentError = toDocumentAggregateDraftError(error);
+                const isSubprocess = routeMode === "create"
+                    ? (payload as ProcessNodeCreate).nodeType === "SUBPROCESS" : selectedRouteItem?.nodeType === "SUBPROCESS";
+                const details = saveErrorDetails(error);
+                const code = error instanceof HttpError ? error.code : undefined;
+                const scopeError = isSubprocess ? subprocessScopeErrors.find(({ family, field }) =>
+                    details.some(detail => detail === `relationFamily=${family}` || detail.startsWith(field))
+                    || code?.startsWith(`${family}_`) || code === `CENTRAL_${family}_NOT_FOUND`) : undefined;
+                const tab = documentError || details.some(detail => detail.startsWith("documents")) ? "documents"
+                    : scopeError?.tab ?? (isSubprocess && code && generalSaveErrorCodes.has(code) ? "general" : undefined);
+                const fallback = error instanceof HttpError && error.status < 500 && error.message.trim()
+                    ? error.message : t("process.errors.save");
+                const reason = scopeError ? scopeError.message(error, t) : mapError(error, fallback, t);
+                setDocumentAggregateError(documentError);
+                if (tab) setObjectActiveTab(tab);
+                setObjectError(tab ? t("process.validation.saveBlocked", { tab: t(`process.tabs.${tab}`), reason }) : reason);
                 return false;
             } finally {
                 setSubmitting(false);
@@ -772,7 +799,7 @@ export default function ProcessesFclShellPage() {
               if (processId && keys.has(processId)) navigate("/processes");
             }}>
             {controlDialog ? <CentralControlDialog
-                key={controlDialog.controlId ?? `create:${controlDialog.initialSubprocess?.subprocessId}`}
+                key={controlDialog.controlId ?? `create:${controlDialog.initialSubprocess?.id}`}
                 {...controlDialog}
                 onDirtyChange={setControlDirty}
                 onClose={() => requestObjectPageLeave(() => { setControlDirty(false); setControlDialog(null); })}

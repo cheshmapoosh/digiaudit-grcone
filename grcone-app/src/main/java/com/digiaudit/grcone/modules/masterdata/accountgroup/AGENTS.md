@@ -12,7 +12,7 @@ Account groups are hierarchical master data nodes that can include assertions, l
 - Store structured lists through the existing value/converter pattern; do not replace them with untyped JSON strings.
 - Keep API base path `/api/account-groups` aligned with the UI repository.
 - Keep delete behavior safe: validate children and dependent references before removal.
-- Control and Control Objective classifications refer to one exact Account Group node. Parent and leaf nodes are eligible. Account Group Create/Update adds existing items through `controlsToAdd` and `controlObjectivesToAdd`. Update also accepts versioned lifecycle changes for both link types. Take the `ACCOUNT_GROUP` Guard and add `CONTROL` for Control classification changes. Lock Controls before Control Objectives, then lock the Account Group. Persist both classification types with the same CENTRAL Revision.
+- Current Central Account Group rules are in grcone-docs/master-data/accepted-corrections/2026-12-02-retire-account-group-control-classifications.md and the Account Group–Risk Template section of the implementation contract. Create/Update use ACCOUNT_GROUP and add RISK for Risk Template assignment drafts.
 
 ## Verification
 - Run `./mvnw -Dskip.ui=true test` from `grcone-app`.

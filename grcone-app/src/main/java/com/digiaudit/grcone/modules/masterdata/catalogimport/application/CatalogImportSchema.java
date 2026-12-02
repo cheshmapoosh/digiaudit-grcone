@@ -80,6 +80,11 @@ public final class CatalogImportSchema {
     }
 
     List<Column> legacyColumns() {
+      if (this == GLOBAL_CONTROL) {
+        List<Column> legacy = new ArrayList<>(columns);
+        legacy.add(legacy.indexOf(Column.TEST_REQUIRED), Column.LEGACY_GLOBAL_CONTROL_TYPE);
+        return legacy;
+      }
       return columns.stream().filter(column -> !column.additionalRelevance()).toList();
     }
 
@@ -119,7 +124,7 @@ public final class CatalogImportSchema {
         Column.TEST_AUTOMATION_TYPE, Column.TESTING_TECHNIQUE, Column.EVIDENCE_LEVEL),
     GLOBAL_CONTROL_GROUP("گروه کنترل سطح کل", ControlGroupEntity.class, RevisionEntityType.CONTROL_GROUP, "title"),
     GLOBAL_CONTROL("کنترل سطح کل", GlobalControlEntity.class, RevisionEntityType.GLOBAL_CONTROL, "title",
-        Column.GLOBAL_CONTROL_TYPE, Column.TEST_REQUIRED),
+        Column.TEST_REQUIRED),
     RISK_CATEGORY("دسته ریسک", CentralRiskCategoryEntity.class, RevisionEntityType.CENTRAL_RISK_CATEGORY, "title"),
     RISK_TEMPLATE("الگوی ریسک", CentralRiskTemplateEntity.class, RevisionEntityType.CENTRAL_RISK_TEMPLATE,
         "title", Column.RISK_TYPE),
@@ -202,7 +207,7 @@ public final class CatalogImportSchema {
     TEST_AUTOMATION_TYPE("خودکارسازی آزمون", "Test automation", CentralControlTestAutomationType.class),
     TESTING_TECHNIQUE("روش آزمون", "Testing technique", CentralControlTestingTechnique.class),
     EVIDENCE_LEVEL("سطح شواهد", "Evidence level", CentralControlEvidenceLevel.class),
-    GLOBAL_CONTROL_TYPE("نوع کنترل", "Control type"),
+    LEGACY_GLOBAL_CONTROL_TYPE("نوع کنترل", "Control type"),
     TEST_REQUIRED("برای آزمون", "Test required"),
     RISK_TYPE("نوع ریسک", "Risk type", CentralRiskType.class),
     POLICY_TYPE("نوع سیاست", "Policy type", CentralPolicyType.class),

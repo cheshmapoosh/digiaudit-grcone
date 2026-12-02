@@ -64,7 +64,7 @@ public class OrganizationLocalAggregateService {
   return keys.stream().sorted(Comparator.comparing(Enum::name)).toList();
  }
  @Transactional(propagation = Propagation.MANDATORY)
- public void lock(OrganizationLocalDrafts request) { rules.lock(guards(request).toArray(MasterDataHierarchyKey[]::new)); }
+ public void lock(List<MasterDataHierarchyKey> keys) { rules.lock(keys.toArray(MasterDataHierarchyKey[]::new)); }
  @Transactional(propagation = Propagation.MANDATORY)
  public List<OrganizationLocalDtos.ContextRef> lockEndpoints(UUID orgId, OrganizationLocalDrafts request) {
   organizations.lockById(orgId).orElseThrow(() -> rules.referenceNotFound(orgId));

@@ -69,12 +69,11 @@ export interface ControlScopeChange {
 export interface ControlScopeDraftState {
   changes: ControlScopeChange[];
   dirty: boolean;
-  ready: boolean;
-  invalid: boolean;
+  saveBlocker: string | null;
 }
 
 export const EMPTY_CONTROL_SCOPE_DRAFT_STATE: ControlScopeDraftState = {
-  changes: [], dirty: false, ready: true, invalid: false,
+  changes: [], dirty: false, saveBlocker: null,
 };
 
 export interface ControlScopePermissions {

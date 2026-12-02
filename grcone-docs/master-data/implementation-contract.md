@@ -53,7 +53,7 @@ The total physical Master Data table count after this correction was 48. The app
 
 The active business structures are the original catalog with Policy Version removed from active use and Central Policy–Organization Scope added.
 
-The Document business-table count remains 3. The [2026-10-28 Organization owner Assignment](accepted-corrections/2026-10-28-organization-owner-assignments.md) and the 2026-11-09 Account Group–Risk Template Assignment each add one typed business table. The current count is `56 active business tables + 1 retained historical table + 2 technical tables = 59 physical tables`. Administrative Basic Data dictionaries and dataset/User Management tables are outside this count.
+The Document business-table count remains 3. The [2026-10-28 Organization owner Assignment](accepted-corrections/2026-10-28-organization-owner-assignments.md), the 2026-11-09 Account Group–Risk Template Assignment and the 2026-12-02 Organization Global Control Assignment each add one typed business table. V1207 retires two classifications, bringing the current count to `55 active business tables + 1 retained historical table + 2 technical tables = 58 physical tables`. Administrative Basic Data dictionaries and dataset/User Management tables are outside this count.
 
 No additional Master Data table is authorized merely to simplify implementation.
 
@@ -67,7 +67,7 @@ No generic document-attachment table is authorized.
 
 The approved Objective extension authorizes exactly `objective` and `organization_objective` for business objectives. They are distinct from Control Objective; no generic Objective Scope or Objective Scope Assignment is authorized.
 
-The approved Global Control library extension authorizes exactly `control_group`, `global_control`, and `global_control_regulation`. These are distinct from `central_control_group`, `central_control`, and `central_control_objective`; no Global Control Scope or assignment table is authorized.
+The Global Control library contains `control_group`, `global_control`, and `global_control_regulation`. The [Organization Global Control correction](accepted-corrections/2026-12-02-organization-global-controls.md) adds one typed direct relation owned by Organization Save. The Central Control catalog and its Subprocess Scopes are separate.
 
 No generic target table is authorized for core Master Data relations.
 
@@ -239,41 +239,7 @@ Control has no direct relation to Regulation or Regulation Group.
 
 Requirement–Control Coverage remains Scope-based. The accepted correction adds direct Requirement–Control reference Assignment; no direct relation to Regulation or Regulation Group is added.
 
-Account Group classification is a direct typed relation to Control or Control Objective.
-
-Account Group relationships are not stored in JSON arrays.
-
-Prompt 7.5 implements `central_control_account_group` as a typed Control-owned aggregate
-classification. Control Save accepts `accountGroupChanges`, advances the Control aggregate
-version for classification-only changes, and produces one Central Business Revision containing
-the Control content plus one content per changed classification. Relation mutations acquire
-`ACCOUNT_GROUP` and `CONTROL` Guards in lexical order. The Subprocess Account Groups UI is a
-query-only projection through Control Scope and this classification; no direct Subprocess
-classification table, command, or Save field exists.
-
-Account Group Create/Update also accepts additions of existing Controls through
-`controlsToAdd`. The coordinator takes the `ACCOUNT_GROUP` and `CONTROL` Guards in
-lexical order, locks and checks the selected Control versions in ID order, and
-records the Account Group, touched Controls and classifications in one CENTRAL
-Revision and transaction. A selected Control and its exact Account Group must be
-active. A deleted classification is restored with its original ID and validity.
-
-Prompt 7.6 implements `central_control_objective_account_group` as a typed Control
-Objective-owned aggregate classification. Control Objective Save accepts nullable
-`accountGroupChanges`; omission or an empty list makes no classification mutation. A non-empty
-change set uses the `ACCOUNT_GROUP` Guard only, advances the owning Control Objective version,
-and produces one Central Business Revision with owner-first content followed by classification
-contents ordered by exact Account Group ID. Control Objective is non-hierarchical and does not
-introduce a Guard key. The Subprocess Account Groups projection is the permission-filtered union
-of the Control Scope path and Control Objective Scope path, deduplicated by exact Account Group
-ID with separate contribution lists. It remains query-only and does not authorize direct
-Subprocess–Account Group persistence or mutation ownership.
-
-Account Group Create/Update also accepts additions of existing Control Objectives
-through `controlObjectivesToAdd`. This path reuses the `ACCOUNT_GROUP` Guard and
-locks selected Controls first, then Control Objectives, in ID order within
-each type. Both selections join the Account Group transaction and CENTRAL
-Revision. Restored classifications retain their original ID and validity.
+The [2026-12-02 retirement](accepted-corrections/2026-12-02-retire-account-group-control-classifications.md) removes the two Control classifications and the derived Subprocess Account Groups projection. V1207 drops only the retired relationship tables. Existing Revision entity codes remain readable.
 
 ### Account Group–Risk Template Assignment (2026-11-09)
 
@@ -281,7 +247,7 @@ An Account Group can reference many Risk Templates and a Risk Template can be as
 
 Account Group Create and Update own the assignment drafts, including link lifecycle changes in Update. Adding or activating a link requires both definitions to be active. Selecting a previously deleted pair restores its original link ID. Active and inactive links block deletion of either definition until the links are removed.
 
-Account Group Save acquires the lexical Guard union of `ACCOUNT_GROUP`, `CONTROL` when Control classifications change, and `RISK` when Risk Template assignments change. It locks Controls, then Risk Templates, then Control Objectives by ID within each type, followed by the Account Group and its assignment rows. The profile administration lock, owner change, assignment lifecycle, and one CENTRAL Revision are part of the same transaction. Deletion checks run under the existing Guard of the definition being deleted.
+Account Group Save acquires ACCOUNT_GROUP and adds RISK when Risk Template assignments change. It locks selected Risk Templates in ID order, followed by the Account Group and its existing assignment rows. The profile administration lock, owner change, assignment lifecycle, and one CENTRAL Revision are part of the same transaction. Deletion checks run under the existing Guard of the definition being deleted.
 
 ## 8. Typed Scope, Assignment, Classification, and Coverage rules
 
@@ -467,7 +433,7 @@ The approved model permits exactly two controlled polymorphic relations:
 
 Each relation has its own closed stored-code vocabulary. These vocabularies must not be conflated, even where both reuse the same stored code for the same logical table.
 
-`RevisionEntityType` contains 56 stored codes, including the Account Group–Risk Template Assignment, and is used only for Revision Content.
+`RevisionEntityType` contains 57 stored codes, including the Organization Global Control Assignment, and is used only for Revision Content.
 
 Document Link Target Type contains 43 stored codes after the Global Control document extension and is used only for Document Link target validation.
 

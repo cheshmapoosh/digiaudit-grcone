@@ -22,6 +22,7 @@ import com.digiaudit.grcone.modules.masterdata.revision.domain.RevisionEntityTyp
 import com.digiaudit.grcone.modules.masterdata.revision.domain.RevisionOperationType;
 import com.digiaudit.grcone.modules.masterdata.shared.api.dto.MasterDataRevisionMutationResponse;
 import com.digiaudit.grcone.modules.masterdata.shared.api.dto.MasterDataAggregateMutationResponse;
+import com.digiaudit.grcone.modules.masterdata.shared.application.MasterDataStructuralDependencyChecker;
 import com.digiaudit.grcone.modules.masterdata.shared.domain.MasterDataHierarchyKey;
 import com.digiaudit.grcone.modules.masterdata.shared.domain.MasterDataLifecycleStatus;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -30,7 +31,6 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -51,6 +51,7 @@ public class GlobalControlService {
   private final RevisionMutationGuard guard;
   private final CatalogCommandSupport support;
   private final DocumentCommandService documents;
+  private final MasterDataStructuralDependencyChecker dependencies;
   private final Clock clock;
 
   public GlobalControlService(GlobalControlRepository controls, ControlGroupRepository groups,
@@ -58,6 +59,7 @@ public class GlobalControlService {
       GlobalControlMapper mapper,
       MasterDataRevisionCoordinator revisions, MasterDataRevisionActorProvider actors,
       RevisionMutationGuard guard, CatalogCommandSupport support, DocumentCommandService documents,
+      MasterDataStructuralDependencyChecker dependencies,
       @Qualifier("masterDataRevisionClock") Clock clock) {
     this.controls = controls;
     this.groups = groups;
@@ -69,6 +71,7 @@ public class GlobalControlService {
     this.guard = guard;
     this.support = support;
     this.documents = documents;
+    this.dependencies = dependencies;
     this.clock = clock;
   }
 
@@ -90,7 +93,6 @@ public class GlobalControlService {
   public GlobalControlDtos.AggregateResponse create(GlobalControlDtos.Create request) {
     String code = support.normalizeCode(request.code());
     String name = support.normalizeTitle(request.name());
-    String type = normalizeType(request.controlType());
     support.validateValidity(request.validFrom(), request.validTo());
     AtomicReference<List<DocumentCommandResponse>> finalized = new AtomicReference<>(List.of());
     var result = revisions.executeStructural(
@@ -103,7 +105,7 @@ public class GlobalControlService {
           requireGroup(request.controlGroupId());
           if (controls.findByCode(code).isPresent()) throw support.duplicate(code);
           GlobalControlEntity entity = new GlobalControlEntity(UUID.randomUUID(), code, name,
-              support.normalizeDescription(request.description()), request.controlGroupId(), type,
+              support.normalizeDescription(request.description()), request.controlGroupId(),
               Boolean.TRUE.equals(request.testRequired()), request.validFrom(), request.validTo(),
               actors.currentActorId(), Instant.now(clock));
           var relationPlan = regulationRelations.prepare(entity,
@@ -123,7 +125,6 @@ public class GlobalControlService {
   public GlobalControlDtos.AggregateResponse update(UUID id, GlobalControlDtos.Update request) {
     long expected = support.requireVersion(request.version());
     String name = support.normalizeTitle(request.name());
-    String type = normalizeType(request.controlType());
     support.validateValidity(request.validFrom(), request.validTo());
     AtomicReference<List<DocumentCommandResponse>> finalized = new AtomicReference<>(List.of());
     var result = revisions.executeStructural(
@@ -143,14 +144,13 @@ public class GlobalControlService {
               && java.util.Objects.equals(entity.getName(), name)
               && java.util.Objects.equals(entity.getDescription(), support.normalizeDescription(request.description()))
               && java.util.Objects.equals(entity.getControlGroupId(), request.controlGroupId())
-              && java.util.Objects.equals(entity.getControlType(), type)
               && entity.getTestRequired() == Boolean.TRUE.equals(request.testRequired())
               && java.util.Objects.equals(entity.getValidFrom(), request.validFrom())
               && java.util.Objects.equals(entity.getValidTo(), request.validTo()))
             throw new UnprocessableEntityException("NO_CHANGE", "error.masterdata.v2.noChange", "The command contains no change");
           JsonNode before = support.snapshot(entity, typed(entity));
           entity.update(name, support.normalizeDescription(request.description()),
-              request.controlGroupId(), type, Boolean.TRUE.equals(request.testRequired()),
+              request.controlGroupId(), Boolean.TRUE.equals(request.testRequired()),
               request.validFrom(), request.validTo(), actors.currentActorId(), Instant.now(clock));
           entity = controls.saveAndFlush(entity);
           var relationContents = regulationRelations.apply(relationPlan);
@@ -171,9 +171,11 @@ public class GlobalControlService {
           guard.requireHierarchyGuard(context, MasterDataHierarchyKey.GLOBAL_CONTROL);
           GlobalControlEntity entity = requireControl(id);
           support.assertVersion(entity, expected);
-          if (relations.existsByGlobalControlIdAndStatusNot(id, MasterDataLifecycleStatus.DELETED))
+          if (relations.existsByGlobalControlIdAndStatusNot(id, MasterDataLifecycleStatus.DELETED)
+              || dependencies.globalControlHasOrganizationAssignments(id)) {
             throw new ConflictException("DEPENDENCY_EXISTS", "error.masterdata.v2.dependencyExists",
-                "Global Control has regulation relations", id);
+                "Global Control has active assignments", id);
+          }
           JsonNode before = support.snapshot(entity, typed(entity));
           entity.delete(actors.currentActorId(), Instant.now(clock));
           entity = controls.saveAndFlush(entity);
@@ -265,21 +267,9 @@ public class GlobalControlService {
     return batch != null && (!batch.newDocuments().isEmpty() || !batch.newVersions().isEmpty() || !batch.metadataUpdates().isEmpty());
   }
 
-  private String normalizeType(String value) {
-    if (value == null || value.isBlank())
-      throw new UnprocessableEntityException("CONTROL_TYPE_REQUIRED",
-          "error.masterdata.globalControl.typeRequired", "Control type is required");
-    String normalized = value.trim().toUpperCase(Locale.ROOT);
-    if (normalized.length() > 64)
-      throw new UnprocessableEntityException("CONTROL_TYPE_TOO_LONG",
-          "error.masterdata.globalControl.typeLength", "Control type exceeds 64 characters");
-    return normalized;
-  }
-
   private Map<String, ?> typed(GlobalControlEntity entity) {
     Map<String, Object> fields = new LinkedHashMap<>();
     fields.put("controlGroupId", entity.getControlGroupId());
-    fields.put("controlType", entity.getControlType());
     fields.put("testRequired", entity.getTestRequired());
     return fields;
   }

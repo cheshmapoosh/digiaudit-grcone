@@ -4,7 +4,8 @@ Project-owner request, 2026-10-28.
 
 - The Process page projects non-deleted Control Scopes beneath their exact Subprocess. A Scope ID identifies each occurrence; the same Control can appear under multiple Subprocesses. Process/Subprocess persistence and structural leaf rules do not change.
 - `GET /api/master-data/central/control-scope/process-tree` requires PROCESS and CONTROL view. It reads Scopes and endpoints in bulk and omits deleted definitions. It creates no structural nodes or tables.
-- With an active Subprocess selected, the Create menu offers Control. The existing Control editor starts with no Control Group; the user must select one. Recursive Control Group Value Help displays ancestors through the root and keeps them when searching; a Group cannot select itself or a descendant as parent.
+- With an active Subprocess selected, the Create menu offers Control. The editor preselects the sole available Control Group. With multiple groups, General Information uses UI5 SelectDialog to search by code or title and requires selecting one group. With no groups, the dialog asks the user to create a Control Group first.
+- A Control Group cannot select itself or a descendant as parent.
 - Existing Controls are linked using the Controls tab in the existing Subprocess modal. No standalone Scope mutation endpoint is added.
 
 ## Atomic command and concurrency boundary

@@ -24,8 +24,6 @@ import com.digiaudit.grcone.modules.masterdata.catalog.control.domain.converter.
 import com.digiaudit.grcone.modules.masterdata.catalog.control.domain.entity.CentralControlEntity;
 import com.digiaudit.grcone.modules.masterdata.catalog.control.domain.entity.CentralControlGroupEntity;
 import com.digiaudit.grcone.modules.masterdata.catalog.controlobjective.domain.entity.CentralControlObjectiveEntity;
-import com.digiaudit.grcone.modules.masterdata.classification.controlaccountgroup.domain.entity.CentralControlAccountGroupEntity;
-import com.digiaudit.grcone.modules.masterdata.classification.controlobjectiveaccountgroup.domain.entity.CentralControlObjectiveAccountGroupEntity;
 import com.digiaudit.grcone.modules.masterdata.coverage.controlcontrolobjective.domain.entity.CentralSubprocessControlControlObjectiveCoverageEntity;
 import com.digiaudit.grcone.modules.masterdata.coverage.requirementcontrol.domain.entity.CentralSubprocessRequirementControlCoverageEntity;
 import com.digiaudit.grcone.modules.masterdata.coverage.riskcontrol.domain.entity.CentralSubprocessRiskControlCoverageEntity;
@@ -127,8 +125,6 @@ LocalOrganizationSubprocessScopeEntity.class.getName(),
                 CentralRiskControlObjectiveAssignmentEntity.class.getName(),
                 CentralControlControlObjectiveAssignmentEntity.class.getName(),
                 CentralRequirementControlAssignmentEntity.class.getName(),
-                CentralControlAccountGroupEntity.class.getName(),
-                CentralControlObjectiveAccountGroupEntity.class.getName(),
                 CentralSubprocessRiskControlCoverageEntity.class.getName(),
                 CentralSubprocessRiskControlObjectiveCoverageEntity.class.getName(),
                 CentralSubprocessControlControlObjectiveCoverageEntity.class.getName(),

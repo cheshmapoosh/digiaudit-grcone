@@ -151,7 +151,7 @@ public class CatalogImportService {
 
   private Parsed readWorkbook(Family family, MultipartFile file) {
     var parsed = reader.read(file, family.workbookSchema());
-    if (family != Family.CONTROL || !hasWrongHeaders(parsed)) return parsed;
+    if ((family != Family.CONTROL && family != Family.GLOBAL_CONTROL) || !hasWrongHeaders(parsed)) return parsed;
     var legacy = reader.read(file, family.workbookSchema(family.legacyColumns()));
     return hasWrongHeaders(legacy) || legacy.digest().isEmpty() ? parsed : legacy;
   }

@@ -16,7 +16,7 @@ import { centralRegulationApi } from "@/features/regulation/infra/centralRegulat
 import type { CentralRegulationGroupSummary, CentralRegulationSummary, CentralRegulationRequirementSummary } from "@/features/regulation/domain/centralRegulation.model";
 
 const EMPTY_SELECTION = new Set<string>();
-interface Props { controlId: string | null; readOnly: boolean; busy?: boolean; canonicalRows?: RequirementControlAssignment[] | null; onDraftStateChange?: (state: AssignmentDraftState) => void; }
+interface Props { controlId: string | null; readOnly: boolean; busy?: boolean; showRegulations?: boolean; canonicalRows?: RequirementControlAssignment[] | null; onDraftStateChange?: (state: AssignmentDraftState) => void; }
 
 function persisted(row: RequirementControlAssignment): AssignmentDraftRow { return { key: row.assignmentId, assignmentId: row.assignmentId, requirementId: row.requirementId, requirementCode: row.requirementCode, requirementTitle: row.requirementTitle, requirementStatus: row.requirementStatus, requirementValidFrom: row.requirementValidFrom, requirementValidTo: row.requirementValidTo, status: row.status, validFrom: row.validFrom, validTo: row.validTo, version: row.version, editState: "FINAL", original: row }; }
 function normalize(row: AssignmentDraftRow): AssignmentDraftRow {
@@ -32,7 +32,27 @@ function changes(rows: AssignmentDraftRow[]): RequirementControlAssignmentChange
       : [{ operation: row.status === "ACTIVE" ? "ACTIVATE" : "INACTIVATE", requirementId: row.requirementId, assignmentId: row.assignmentId, version: row.version }];
   });
 }
-export default function ControlRequirementAssignmentsTab({ controlId, readOnly, busy = false, canonicalRows, onDraftStateChange }: Props) {
+function RelatedRegulations({ rows, loading, busy }: { rows: CentralRegulationSummary[]; loading: boolean; busy: boolean }) {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<CatalogRelationFilter>("ALL");
+  const query = search.trim().toLocaleLowerCase();
+  const visible = rows.filter(row => (filter === "ALL" || row.status === filter)
+    && `${row.code} ${row.title}`.toLocaleLowerCase().includes(query));
+  const columns: CatalogRelationColumn<CentralRegulationSummary>[] = [
+    { key: "code", header: t("catalogRelation.code"), cell: row => row.code },
+    { key: "name", header: t("catalogRelation.name"), cell: row => row.title },
+    { key: "status", header: t("catalogRelation.status"), cell: row => <CatalogRelationStatus status={row.status} /> },
+  ];
+  return <>
+    <CatalogRelationToolbar search={search} onSearch={setSearch} filter={filter} onFilter={setFilter} busy={busy || loading} />
+    <CatalogRelationTable rows={visible} columns={columns} rowKey={row => row.id}
+      accessibleName={t("control.tabs.regulations")} loading={loading} busy={busy}
+      emptyText={rows.length ? t("common.noData") : t("control.regulations.empty")} />
+  </>;
+}
+
+export default function ControlRequirementAssignmentsTab({ controlId, readOnly, busy = false, showRegulations = false, canonicalRows, onDraftStateChange }: Props) {
   const { t } = useTranslation(); const permissions = useRequirementControlAssignmentPermissions();
   const [rows, setRows] = useState<AssignmentDraftRow[]>(() => canonicalRows?.map(persisted) ?? []);
   const [options, setOptions] = useState<RequirementOption[]>([]);
@@ -114,6 +134,16 @@ export default function ControlRequirementAssignmentsTab({ controlId, readOnly, 
     { key: "status", header: t("catalogRelation.status"), cell: row => <CatalogRelationStatus status={row.status} draft={row.editState === "FINAL" ? null : row.editState === "DRAFT_DELETE" ? "delete" : !row.original || row.original.status === "DELETED" ? "new" : row.status !== row.original.status ? row.status === "ACTIVE" ? "active" : "inactive" : "edit"} /> },
   ];
   if (!permissions.view) return <MessageStrip design="Information">{t("requirementControlAssignment.errors.forbidden")}</MessageStrip>;
+  if (showRegulations) {
+    const linkedRequirements = new Set(rows.filter(row => row.status !== "DELETED" && row.editState !== "DRAFT_DELETE")
+      .map(row => row.requirementId));
+    const relatedRegulations = new Set(requirements.filter(row => linkedRequirements.has(row.id)).map(row => row.regulationId));
+    return <section>
+      {error ? <MessageStrip design="Negative" hideCloseButton>{error}<CatalogActionButton onClick={() => void load()}>{t("catalogRelation.retry")}</CatalogActionButton></MessageStrip> : null}
+      <RelatedRegulations rows={regulations.filter(row => row.status !== "DELETED" && relatedRegulations.has(row.id))}
+        busy={busy} loading={loading} />
+    </section>;
+  }
   return <section>
     <CatalogRelationToolbar title={t("requirementControlAssignment.title")} search={search} onSearch={setSearch} filter={filter} onFilter={setFilter} editable={!readOnly} busy={busy || loading}
       canSelect={loaded && (permissions.create || permissions.restore)} onSelect={() => setPickerOpen(true)} canActivate={affected("ACTIVE").length > 0} onActivate={() => batch("ACTIVE")}

@@ -158,6 +158,11 @@ export default function CentralPolicyObjectPage({
     requirement: canAccessMasterData(me, "PROCESS"),
   };
   const readOnly = mode === "view";
+  const [openedViewTabs, setOpenedViewTabs] = useState<ReadonlySet<CentralPolicyTabKey>>(
+    () => new Set([activeTab]),
+  );
+  const shouldMountTab = (tab: CentralPolicyTabKey) =>
+    !readOnly || activeTab === tab || openedViewTabs.has(tab);
   const policyValue: CentralPolicyDetail | null =
     nodeType === "POLICY" && value && "policyType" in value ? value : null;
   const [code, setCode] = useState(value?.code ?? "");
@@ -350,7 +355,11 @@ export default function CentralPolicyObjectPage({
       <DetailTabContainer
         onTabSelect={(event) => {
           const key = event.detail.tab.getAttribute("data-tab-key") as CentralPolicyTabKey | null;
-          if (key) onActiveTabChange(key);
+          if (!key) return;
+          if (readOnly) {
+            setOpenedViewTabs(current => current.has(key) ? current : new Set([...current, key]));
+          }
+          onActiveTabChange(key);
         }}
       >
         {tabs.map((tab) => (
@@ -519,7 +528,7 @@ export default function CentralPolicyObjectPage({
           ["organization", "organization"],
           ["controls", "control"],
           ["requirements", "requirement"],
-        ] as const).map(([tab, kind]) => (
+        ] as const).filter(([tab]) => shouldMountTab(tab)).map(([tab, kind]) => (
           <div key={tab} style={{ display: activeTab === tab ? "block" : "none" }}>
             <PolicyRelationTab kind={kind} policyId={value?.id ?? null} canonicalRows={policyValue?.relationRows?.[kind]}
               policyValidFrom={validFrom || null} policyValidTo={validTo || null} readOnly={readOnly}
@@ -533,19 +542,19 @@ export default function CentralPolicyObjectPage({
           </div>
         )) : null}
 
-        <div style={{ display: activeTab === "documents" ? "block" : "none" }}>
+        {shouldMountTab("documents") ? <div style={{ display: activeTab === "documents" ? "block" : "none" }}>
           <DocumentManager
             targetType={nodeType === "GROUP" ? "CENTRAL_POLICY_GROUP" : "CENTRAL_POLICY"}
             targetId={value?.id ?? null}
             readOnly={readOnly || !permissions.documentUpload}
             showActions={!readOnly && permissions.documentUpload}
             busy={busy}
-            persistenceMode="PARENT_SAVE"
-            aggregateError={documentError}
-            onDraftStateChange={setDocumentDraft}
+            persistenceMode={readOnly ? "STANDALONE" : "PARENT_SAVE"}
+            aggregateError={readOnly ? undefined : documentError}
+            onDraftStateChange={readOnly ? undefined : setDocumentDraft}
             title={t("policy.tabs.documents", { defaultValue: "مستندات" })}
           />
-        </div>
+        </div> : null}
       </div>
 
       <DialogFooter>

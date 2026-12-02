@@ -7,6 +7,7 @@ import com.digiaudit.grcone.modules.document.api.dto.DocumentCommandResponse;
 import com.digiaudit.grcone.modules.document.application.DocumentCommandService;
 import com.digiaudit.grcone.modules.document.domain.DocumentLinkTargetType;
 import com.digiaudit.grcone.modules.masterdata.local.api.dto.LocalContextDtos;
+import com.digiaudit.grcone.modules.masterdata.local.api.dto.OrganizationLocalDrafts;
 import com.digiaudit.grcone.modules.masterdata.local.application.LocalContextService;
 import com.digiaudit.grcone.modules.masterdata.revision.application.MasterDataRevisionActorProvider;
 import com.digiaudit.grcone.modules.masterdata.revision.application.MasterDataRevisionCoordinator;
@@ -27,6 +28,7 @@ import com.digiaudit.grcone.modules.masterdata.shared.domain.MasterDataMutationR
 import com.digiaudit.grcone.modules.organization.api.dto.CreateOrganizationRequest;
 import com.digiaudit.grcone.modules.organization.api.dto.MoveOrganizationRequest;
 import com.digiaudit.grcone.modules.organization.api.dto.OrganizationLifecycleCommandRequest;
+import com.digiaudit.grcone.modules.organization.api.dto.OrganizationGlobalControlView;
 import com.digiaudit.grcone.modules.organization.api.dto.OrganizationResponse;
 import com.digiaudit.grcone.modules.organization.api.dto.OrganizationTreeNodeResponse;
 import com.digiaudit.grcone.modules.organization.api.dto.UpdateOrganizationRequest;
@@ -73,6 +75,7 @@ public class OrganizationService {
     private final RevisionMutationGuard mutationGuard;
     private final DocumentCommandService documentCommandService;
     private final OrganizationOwnerAssignmentService owners;
+    private final OrganizationGlobalControlAssignmentService globalControls;
     private final com.digiaudit.grcone.modules.masterdata.local.application.OrganizationLocalAggregateService localAggregate;
 
     public OrganizationService(
@@ -86,6 +89,7 @@ public class OrganizationService {
             RevisionMutationGuard mutationGuard,
             DocumentCommandService documentCommandService,
             OrganizationOwnerAssignmentService owners,
+            OrganizationGlobalControlAssignmentService globalControls,
             com.digiaudit.grcone.modules.masterdata.local.application.OrganizationLocalAggregateService localAggregate
     ) {
         this.basicData = basicData;
@@ -98,6 +102,7 @@ public class OrganizationService {
         this.mutationGuard = Objects.requireNonNull(mutationGuard, "mutationGuard is required");
         this.documentCommandService = Objects.requireNonNull(documentCommandService, "documentCommandService is required");
         this.owners = owners;
+        this.globalControls = globalControls;
         this.localAggregate = localAggregate;
     }
 
@@ -107,10 +112,11 @@ public class OrganizationService {
         List<OrganizationEntity> organizations = requestedStatus == null
                 ? organizationRepository.findByStatusNotOrderByCodeAscIdAsc(DELETED)
                 : organizationRepository.findByStatusOrderByCodeAscIdAsc(requestedStatus);
+        var controlsByOrganization = globalControls.listByOrganization(null);
         return organizations
                 .stream()
                 .sorted(ORGANIZATION_ORDER)
-                .map(this::toResponse)
+                .map(organization -> toResponse(organization, controlsByOrganization.getOrDefault(organization.getId(), List.of())))
                 .toList();
     }
 
@@ -126,7 +132,8 @@ public class OrganizationService {
 
     @Transactional
     public OrganizationAggregateMutationResponse create(CreateOrganizationRequest request) {
-        localAggregate.lock(request);
+        var guards = aggregateGuards(request, request.globalControlIds());
+        localAggregate.lock(guards);
         String code = normalizeCode(request.code());
         OrganizationGeneralInformation generalInformation = normalizeGeneralInformation(
                 request.name(),
@@ -143,7 +150,7 @@ public class OrganizationService {
         AtomicReference<OrganizationResponse> confirmed = new AtomicReference<>();
         AtomicReference<com.digiaudit.grcone.modules.masterdata.local.application.OrganizationLocalAggregateService.Plan> preparedLocal = new AtomicReference<>();
         RevisionExecutionResult result = revisionCoordinator.executeStructural(
-                    localAggregate.guards(request),
+                    guards,
                     RevisionRequest.central("Create organization " + code, "Organization structural create", null),
                     context -> {
                         mutationGuard.requireHierarchyGuard(context, MasterDataHierarchyKey.ORGANIZATION);
@@ -158,9 +165,10 @@ public class OrganizationService {
                                 generalInformation
                         );
                         localAggregate.lockEndpoints(operation.primaryResult().entityId(), request);
+                        var preparedGlobalControls = globalControls.prepare(context, operation.primaryResult().entityId(), request.globalControlIds());
                         var preparedOwners = owners.prepare(context, operation.primaryResult().entityId(), request.ownerAssignments());
                         preparedLocal.set(localAggregate.prepare(operation.primaryResult().entityId(), request));
-                        operation = appendOwners(context, operation, preparedOwners);
+                        operation = appendAssignments(context, operation, preparedOwners, preparedGlobalControls);
                         confirmed.set(toResponse(findActiveReadable(operation.primaryResult().entityId())));
                         return operation;
                     }
@@ -175,7 +183,8 @@ public class OrganizationService {
 
     @Transactional
     public OrganizationAggregateMutationResponse update(UUID organizationId, UpdateOrganizationRequest request) {
-        localAggregate.lock(request);
+        var guards = aggregateGuards(request, request.globalControlIds());
+        localAggregate.lock(guards);
         long expectedVersion = requireVersion(request.version());
         OrganizationGeneralInformation generalInformation = normalizeGeneralInformation(
                 request.name(),
@@ -192,7 +201,7 @@ public class OrganizationService {
         AtomicReference<OrganizationResponse> confirmed = new AtomicReference<>();
         AtomicReference<com.digiaudit.grcone.modules.masterdata.local.application.OrganizationLocalAggregateService.Plan> preparedLocal = new AtomicReference<>();
         RevisionExecutionResult result = revisionCoordinator.executeStructural(
-                localAggregate.guards(request),
+                guards,
                 RevisionRequest.central(
                         "Update organization " + organizationId,
                         "Organization General Information update",
@@ -212,9 +221,10 @@ public class OrganizationService {
                             generalInformation
                     );
                     localAggregate.lockEndpoints(organizationId, request);
+                    var preparedGlobalControls = globalControls.prepare(context, organizationId, request.globalControlIds());
                     var preparedOwners = owners.prepare(context, organizationId, request.ownerAssignments());
                     preparedLocal.set(localAggregate.prepare(organizationId, request));
-                    operation = appendOwners(context, operation, preparedOwners);
+                    operation = appendAssignments(context, operation, preparedOwners, preparedGlobalControls);
                     confirmed.set(toResponse(findActiveReadable(organizationId)));
                     return operation;
                 }
@@ -363,15 +373,26 @@ public class OrganizationService {
         return completed(context, saved, RevisionOperationType.UPDATE, expectedVersion, before, ownerAssignments);
     }
 
-    private RevisionOperationResult appendOwners(RevisionExecutionContext context, RevisionOperationResult operation, OrganizationOwnerAssignmentService.Plan plan) {
+    private List<MasterDataHierarchyKey> aggregateGuards(OrganizationLocalDrafts request, List<UUID> globalControlIds) {
+        var guards = localAggregate.guards(request);
+        if (globalControlIds == null) return guards;
+        return java.util.stream.Stream.concat(guards.stream(), java.util.stream.Stream.of(MasterDataHierarchyKey.GLOBAL_CONTROL))
+            .sorted(Comparator.comparing(Enum::name))
+            .toList();
+    }
+
+    private RevisionOperationResult appendAssignments(RevisionExecutionContext context, RevisionOperationResult operation,
+            OrganizationOwnerAssignmentService.Plan plan, List<OrganizationGlobalControlAssignmentService.Change> globalControlPlan) {
         var ownerContents = owners.apply(context, plan);
-        if (ownerContents.isEmpty()) return operation;
+        var globalControlContents = globalControls.apply(context, operation.primaryResult().entityId(), globalControlPlan);
+        if (ownerContents.isEmpty() && globalControlContents.isEmpty()) return operation;
         var source = operation.contentResults().get(0);
         var entity = findActiveReadable(operation.primaryResult().entityId());
         var contents = new ArrayList<RevisionContentResult>();
         contents.add(RevisionContentResult.completed(source.entityType(), source.entityId(), source.operationType(), source.expectedVersion(),
             source.beforeSnapshot(), snapshot(entity), entity.getVersion(), validationSnapshot()));
         contents.addAll(ownerContents);
+        contents.addAll(globalControlContents);
         return RevisionOperationResult.completed(context, operation.primaryResult(), contents);
     }
 
@@ -854,6 +875,10 @@ public class OrganizationService {
     }
 
     private OrganizationResponse toResponse(OrganizationEntity entity) {
+        return toResponse(entity, globalControls.list(entity.getId()));
+    }
+
+    private OrganizationResponse toResponse(OrganizationEntity entity, List<OrganizationGlobalControlView> assignedGlobalControls) {
         return new OrganizationResponse(
                 entity.getId(),
                 entity.getCode(),
@@ -874,7 +899,8 @@ public class OrganizationService {
                 entity.getCreatedBy(),
                 entity.getUpdatedBy(),
                 entity.getDeletedAt(),
-                entity.getDeletedBy(), owners.list(entity.getId())
+                entity.getDeletedBy(), owners.list(entity.getId()),
+                assignedGlobalControls
         );
     }
 

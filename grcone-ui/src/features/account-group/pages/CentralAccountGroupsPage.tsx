@@ -98,21 +98,7 @@ export default function CentralAccountGroupsPage() {
       case "VERSION_CONFLICT":
         return t("accountGroup.errors.versionConflict");
       case "DUPLICATE_RELATION":
-        return t("accountGroup.errors.duplicateClassification");
-      case "CONTROL_ACCOUNT_GROUP_ENDPOINT_NOT_ACTIVE":
-        return t("controlAccountGroup.errors.endpointInactive");
-      case "CONTROL_ACCOUNT_GROUP_CHANGE_INVALID":
-        return t("controlAccountGroup.errors.invalidChange");
-      case "CONTROL_ACCOUNT_GROUP_ENDPOINT_NOT_FOUND":
-      case "CENTRAL_CONTROL_ACCOUNT_GROUP_NOT_FOUND":
-        return t("controlAccountGroup.errors.notFound");
-      case "CONTROL_OBJECTIVE_ACCOUNT_GROUP_ENDPOINT_NOT_ACTIVE":
-        return t("controlObjectiveAccountGroup.errors.endpointInactive");
-      case "CONTROL_OBJECTIVE_ACCOUNT_GROUP_CHANGE_INVALID":
-        return t("controlObjectiveAccountGroup.errors.invalidChange");
-      case "CONTROL_OBJECTIVE_ACCOUNT_GROUP_ENDPOINT_NOT_FOUND":
-      case "CENTRAL_CONTROL_OBJECTIVE_ACCOUNT_GROUP_NOT_FOUND":
-        return t("controlObjectiveAccountGroup.errors.notFound");
+        return t("accountGroup.errors.duplicateAssignment");
       case "ACCOUNT_GROUP_RISK_ASSIGNMENT_ENDPOINT_NOT_ACTIVE":
         return t("accountGroup.riskAssignments.inactive");
       case "ACCOUNT_GROUP_RISK_ASSIGNMENT_CHANGE_INVALID":
@@ -281,8 +267,6 @@ export default function CentralAccountGroupsPage() {
       }
       const detail = {
         ...result.entity,
-        controlClassifications: result.controlClassifications,
-        controlObjectiveClassifications: result.controlObjectiveClassifications,
         riskAssignments: result.riskAssignments,
       };
       setDirty(false);

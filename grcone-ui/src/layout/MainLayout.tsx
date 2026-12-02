@@ -199,7 +199,7 @@ export default function MainLayout() {
                         <Link accessibleName={t("nav.home")} onClick={() => navigateToPath("/dashboard")}>
                             <img className="sideNavBrandImage" src="/images/digi-grc-reference-navigation-logo.png" alt={t("brand.referenceLogoAlt")} />
                         </Link>
-                        <Title level="H2" size="H6">{t("auth.login.hero.platform")}</Title>
+                        <Title level="H2" size="H4" wrappingType="Normal">{t("auth.login.hero.platform")}</Title>
                     </FlexBox>}
                     fixedItems={[
                         <SideNavigationItem

@@ -1,10 +1,6 @@
 import type { RiskControlObjectiveAssignment, RiskControlObjectiveAssignmentChange } from "@/features/risk-control-objective-assignment";
 import type { DocumentAggregateRequest } from "@/features/document";
 import type { CentralSubprocessControlObjectiveScope } from "@/features/control-objective-scope";
-import type {
-  ControlObjectiveAccountGroupChange,
-  ControlObjectiveAccountGroupClassification,
-} from "@/features/control-objective-account-group";
 
 export type CentralControlObjectiveStatus = "ACTIVE" | "INACTIVE" | "DELETED";
 export type CentralControlObjectiveEditableStatus = Exclude<CentralControlObjectiveStatus, "DELETED">;
@@ -21,7 +17,7 @@ export interface CentralControlObjectiveSummary {
 }
 
 export interface CentralControlObjectiveDetail extends CentralControlObjectiveSummary {
-  relations?: Pick<CentralControlObjectiveMutationResponse, "accountGroupClassifications" | "riskAssignments" | "subprocessScopes">;
+  relations?: Pick<CentralControlObjectiveMutationResponse, "riskAssignments" | "subprocessScopes">;
   description: string | null;
   createdAt: string;
   createdBy: string;
@@ -29,6 +25,11 @@ export interface CentralControlObjectiveDetail extends CentralControlObjectiveSu
   updatedBy: string;
   deletedAt: string | null;
   deletedBy: string | null;
+}
+
+interface ControlObjectiveSubprocessSelection {
+  subprocessId: string;
+  version: number;
 }
 
 export interface CreateCentralControlObjectiveCommand {
@@ -39,9 +40,8 @@ export interface CreateCentralControlObjectiveCommand {
   validFrom: string | null;
   validTo: string | null;
   documents: DocumentAggregateRequest;
-  accountGroupChanges: ControlObjectiveAccountGroupChange[];
   riskAssignments: RiskControlObjectiveAssignmentChange[];
-  initialSubprocesses?: { subprocessId: string; version: number }[];
+  initialSubprocesses?: ControlObjectiveSubprocessSelection[];
 }
 
 export interface UpdateCentralControlObjectiveCommand {
@@ -53,8 +53,8 @@ export interface UpdateCentralControlObjectiveCommand {
   validFrom: string | null;
   validTo: string | null;
   documents: DocumentAggregateRequest;
-  accountGroupChanges: ControlObjectiveAccountGroupChange[];
   riskAssignments: RiskControlObjectiveAssignmentChange[];
+  subprocessesToAdd?: ControlObjectiveSubprocessSelection[];
 }
 
 export interface CentralControlObjectiveMutationResponse {
@@ -63,7 +63,6 @@ export interface CentralControlObjectiveMutationResponse {
   revisionId: string;
   version: number;
   finalizedDocuments: unknown[];
-  accountGroupClassifications: ControlObjectiveAccountGroupClassification[];
   riskAssignments: RiskControlObjectiveAssignment[];
   subprocessScopes?: CentralSubprocessControlObjectiveScope[];
 }

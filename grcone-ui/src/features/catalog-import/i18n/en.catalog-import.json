@@ -42,7 +42,6 @@
   "catalogImport.fields.OBJECTIVE_TYPE": "Objective type",
   "catalogImport.fields.OBJECTIVE_CLASS": "Control objective class",
   "catalogImport.fields.CONTROL_CLASS": "Control class",
-  "catalogImport.fields.GLOBAL_CONTROL_TYPE": "Control type",
   "catalogImport.fields.TEST_REQUIRED": "Test required",
   "catalogImport.fields.CONTROL_IMPORTANCE": "Importance",
   "catalogImport.fields.CONTROL_RISK": "Control risk",

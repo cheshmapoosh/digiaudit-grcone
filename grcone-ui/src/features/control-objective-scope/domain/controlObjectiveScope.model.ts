@@ -62,15 +62,13 @@ export interface ControlObjectiveScopeChange {
 export interface ControlObjectiveScopeDraftState {
   changes: ControlObjectiveScopeChange[];
   dirty: boolean;
-  ready: boolean;
-  invalid: boolean;
+  saveBlocker: string | null;
 }
 
 export const EMPTY_CONTROL_OBJECTIVE_SCOPE_DRAFT_STATE: ControlObjectiveScopeDraftState = {
   changes: [],
   dirty: false,
-  ready: true,
-  invalid: false,
+  saveBlocker: null,
 };
 
 export interface ControlObjectiveScopePermissions {

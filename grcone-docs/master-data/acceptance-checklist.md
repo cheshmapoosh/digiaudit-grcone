@@ -169,8 +169,7 @@ An unchecked item blocks acceptance of its owning slice unless the item is expli
 - [ ] `central_subprocess_requirement_scope` exists with `(subprocess_id, requirement_id)` uniqueness.
 - [ ] Central Scope business uniqueness includes deleted rows.
 - [ ] Central Control Scope recommendation fields remain recommendation fields, not actual local settings.
-- [ ] `central_control_account_group` exists as a direct typed classification.
-- [ ] `central_control_objective_account_group` exists as a direct typed classification.
+- [ ] V1207 removes both retired Account Group Control classification tables and preserves historical Revision codes.
 - [ ] No Process/Subprocess-to-Account Group Scope table exists.
 - [ ] No JSON-based Account Group relationship replaces a typed classification.
 - [ ] Central Policy–Subprocess and Policy–Organization Scopes are available as typed relations.

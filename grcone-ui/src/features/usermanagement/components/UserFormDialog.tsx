@@ -35,7 +35,9 @@ export default function UserFormDialog({ user, onClose, onCreated }: { user?: Us
   const [choices, setChoices] = useState<{ id: string; code: string; title: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
-  const [error, setError] = useState<string | null>(null);
+  const [roleChoicesError, setRoleChoicesError] = useState<string | null>(null);
+  const [showSaveValidation, setShowSaveValidation] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [closePending, setClosePending] = useState(false);
   const [dateDrafts, setDateDrafts] = useState<Record<string, PersianDateDraftState>>({});
   const selectedDateDrafts = Object.entries(dateDrafts).filter(([key]) => form.roleIds.includes(key.split(":")[0])).map(([, draft]) => draft);
@@ -49,22 +51,45 @@ export default function UserFormDialog({ user, onClose, onCreated }: { user?: Us
     const period = form.rolePeriods[id];
     return !period?.validFrom || !period.validTo || period.validFrom <= period.validTo;
   });
-  const valid = (user || (validUsername && validNationalCode)) && form.firstName.trim() && form.lastName.trim()
-    && (user || (isValidPassword(form.password) && form.password === form.confirmPassword)) && (user?.rootUser || form.profileAdmin || form.profileId)
-    && (form.profileAdmin || (!datesInvalid && datesOrdered));
+  const saveChecks = [
+    [!user && !validUsername, "usermanagement.demo.invalidUsername"],
+    [!user && !validNationalCode, "usermanagement.demo.invalidNationalCode"],
+    [!form.firstName.trim(), "usermanagement.demo.firstNameRequired"],
+    [!form.lastName.trim(), "usermanagement.demo.lastNameRequired"],
+    [!user && !isValidPassword(form.password), "usermanagement.demo.invalidPassword"],
+    [!user && !form.confirmPassword, "usermanagement.demo.confirmPasswordRequired"],
+    [!user && form.password !== form.confirmPassword, "usermanagement.demo.passwordConfirmationMismatch"],
+    [!user?.rootUser && !form.profileAdmin && !form.profileId, "usermanagement.demo.profileRequired"],
+    [!form.profileAdmin && datesInvalid, "usermanagement.demo.invalidRoleDate"],
+    [!form.profileAdmin && !datesOrdered, "usermanagement.demo.invalidDates"],
+  ] as const;
+  const saveBlocker = saveChecks.find(([blocked]) => blocked)?.[1];
+  const validationMessage = showSaveValidation && saveBlocker ? t(saveBlocker) : null;
+  const saveStatus = busy ? t("usermanagement.demo.saving") : validationMessage ?? saveError;
   const roleChoices = [...choices, ...(user?.assignments ?? []).filter((a) => a.active && a.scopeType === "GLOBAL"
     && !a.scopeOrgUnitId && !choices.some((r) => r.id === a.roleId)).map((a) => ({ id: a.roleId, title: a.roleTitle, code: a.roleCode }))]
     .filter((r, index, rows) => rows.findIndex((item) => item.id === r.id) === index);
   useEffect(() => {
     let alive = true;
-    void userManagementService.roleChoices(i18n.language).then((rows) => { if (alive) setChoices(rows); })
-      .catch((e: unknown) => { if (alive) setError(e instanceof Error ? e.message : t("profile.loadError")); });
+    void userManagementService.roleChoices(i18n.language).then((rows) => {
+      if (!alive) return;
+      setChoices(rows);
+      setRoleChoicesError(null);
+    })
+      .catch((e: unknown) => { if (alive) setRoleChoicesError(e instanceof Error ? e.message : t("profile.loadError")); });
     return () => { alive = false; };
   }, [i18n.language, t]);
 
   async function save() {
-    if (!valid || saving.current) return;
-    saving.current = true; setBusy(true); setError(null);
+    if (saving.current) return;
+    setSaveError(null);
+    if (saveBlocker) {
+      setShowSaveValidation(true);
+      return;
+    }
+    setShowSaveValidation(false);
+    saving.current = true;
+    setBusy(true);
     const membership = {
       profileId: form.profileAdmin || user?.rootUser ? null : form.profileId,
       profileAdmin: form.profileAdmin,
@@ -84,7 +109,7 @@ export default function UserFormDialog({ user, onClose, onCreated }: { user?: Us
         firstName: form.firstName, lastName: form.lastName, nationalCode, email: form.email || null, mobile: form.mobile || null,
         ...membership, enabled: true, defaultOrgUnitId: null });
       runWithNavigationBypass(() => onCreated(id!));
-    } catch (e) { setError(e instanceof Error ? e.message : t("usermanagement.demo.saveError")); }
+    } catch (e) { setSaveError(e instanceof Error ? e.message : t("usermanagement.demo.saveError")); }
     finally { saving.current = false; setBusy(false); }
   }
   function requestClose() { if (dirty) setClosePending(true); else onClose(); }
@@ -93,9 +118,17 @@ export default function UserFormDialog({ user, onClose, onCreated }: { user?: Us
   }
   return <>
     <Dialog open data-ui5-compact-size="" className="managementDetailDialog" headerText={t(user ? "profile.editUser" : "usermanagement.demo.createUser")} onBeforeClose={(event) => { event.preventDefault(); if (!saving.current) requestClose(); }}
-      footer={<DialogFooterBar><Button design="Emphasized" disabled={busy || !valid} onClick={() => void save()}>{t("common.save")}</Button><Button disabled={busy} onClick={requestClose}>{t("common.cancel")}</Button></DialogFooterBar>}>
+      footer={<FlexBox direction="Column" className="userManagementEditorFooter">
+        <FlexBox direction="Column" role="status" aria-atomic="true">
+          {saveStatus ? <MessageStrip design={busy ? "Information" : "Negative"} hideCloseButton>{saveStatus}</MessageStrip> : null}
+        </FlexBox>
+        <DialogFooterBar>
+          <Button design="Emphasized" disabled={busy} onClick={() => void save()}>{t("common.save")}</Button>
+          <Button disabled={busy} onClick={requestClose}>{t("common.cancel")}</Button>
+        </DialogFooterBar>
+      </FlexBox>}>
       <FlexBox direction="Column" className="userManagementForm userManagementWideForm">
-        {error ? <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip> : null}
+        {roleChoicesError ? <MessageStrip design="Negative" hideCloseButton>{roleChoicesError}</MessageStrip> : null}
         <Form accessibleMode="Edit" accessibleName={t(user ? "profile.editUser" : "usermanagement.demo.createUser")} layout="S1 M2 L2 XL2" labelSpan="S12 M12 L12 XL12" itemSpacing="Normal">
           <FormGroup columnSpan={2} accessibleName={user
             ? t("usermanagement.demo.username")
@@ -163,7 +196,6 @@ export default function UserFormDialog({ user, onClose, onCreated }: { user?: Us
                 })} />
             </FlexBox>)} </div> : null}
           </div>)}
-          {!datesOrdered ? <MessageStrip design="Negative" hideCloseButton>{t("usermanagement.demo.invalidDates")}</MessageStrip> : null}
           {user && form.profileId === user.profileId && user.assignments.some((a) => a.active && a.scopeType !== "GLOBAL") ? <>
             <Label>{t("profile.retainedScopedRoles")}</Label>
             {user.assignments.filter((a) => a.active && a.scopeType !== "GLOBAL").map((a) => <Text key={a.id}>{a.roleTitle}</Text>)}

@@ -10,7 +10,7 @@ services:
       APP_USER: ${DB_USERNAME:-${GRCONE_TEST_DB_USER:-GRCONE}}
       APP_USER_PASSWORD: ${DB_PASSWORD:-${GRCONE_TEST_DB_PASSWORD:-grcone}}
     ports:
-      - "${GRCONE_TEST_BIND_PREFIX:-}${ORACLE_PORT:-1521}:1521"
+      - "${GRCONE_TEST_BIND_PREFIX:-}${ORACLE_PORT:-11521}:1521"
     volumes:
       - oracle-data:/opt/oracle/oradata
     healthcheck:

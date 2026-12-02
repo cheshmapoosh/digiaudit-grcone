@@ -1,6 +1,7 @@
 import { CatalogFormGrid } from "@/shared/components/CatalogFormGrid";
+import OrganizationGlobalControlsTab from "../components/OrganizationGlobalControlsTab";
 import OrganizationOwnersTab from "../components/OrganizationOwnersTab";
-import type { OrganizationOwnerChange } from "../domain/organization.model";
+import type { OrganizationGlobalControl, OrganizationOwnerChange } from "../domain/organization.model";
 import { useBasicDataOptions } from "@/features/basic-data";
 import { CatalogParentHeader } from "@/shared/components/CatalogParentHeader";
 import { DialogFooter } from "@/shared/components/DialogFooter";
@@ -33,8 +34,10 @@ import {
 import { buildTree, collectDescendantIds } from "../utils/organization.tree";
 
 export type OrganizationObjectMode = "create" | "edit" | "view";
-export type OrganizationTabKey = "general" | "subprocesses" | "risks" | "controls"
+export type OrganizationTabKey = "general" | "subprocesses" | "risks" | "controls" | "globalControls"
     | "regulations" | "objectives" | "businessObjectives" | "policies" | "owners" | "documents";
+
+const EMPTY_GLOBAL_CONTROLS: OrganizationGlobalControl[] = [];
 
 interface OrganizationFormState {
     code: string;
@@ -118,12 +121,15 @@ export default function OrganizationObjectPage({
 }: OrganizationObjectPageProps) {
     const { t } = useTranslation();
     const { manage } = useMasterDataAccess("ORGANIZATION");
+    const controlAccess = useMasterDataAccess("CONTROL");
     const referenceAccess = useMasterDataAccess("REFERENCE");
     const processAccess = useMasterDataAccess("PROCESS");
     const organizationTypes = useBasicDataOptions("organization-types", mode !== "view");
     const canAssignOwner = useAuthState((state) => Boolean(state.me?.rootUser || state.me?.authorities.includes("ROLE_PROFILE_ADMIN")));
     const [ownerChanges, setOwnerChanges] = useState<OrganizationOwnerChange[]>([]);
     const [ownerSelectionDirty, setOwnerSelectionDirty] = useState(false);
+    const [globalControlDraft, setGlobalControlDraft] = useState<OrganizationGlobalControl[] | null>(null);
+    const [globalControlPickerOpen, setGlobalControlPickerOpen] = useState(false);
     const [subprocessChanges, setSubprocessChanges] = useState<LocalContextDraft[]>([]);
     const [subprocessSelectionPending, setSubprocessSelectionPending] = useState(false);
     const [subprocessReady, setSubprocessReady] = useState(true);
@@ -145,9 +151,9 @@ export default function OrganizationObjectPage({
     const [localAuxiliaryDirty, setLocalAuxiliaryDirty] = useState(false);
     const [ownerReady, setOwnerReady] = useState(true);
     const scopeRef = useRef(mode === "create" ? "CREATE" : value?.id ?? "EMPTY");
-    const generalInformationDirty = JSON.stringify(normalized(form, mode)) !== baseline || ownerChanges.length > 0;
+    const generalInformationDirty = JSON.stringify(normalized(form, mode)) !== baseline || ownerChanges.length > 0 || globalControlDraft !== null;
     const invalidDateDraft = !dateDrafts.validFrom.valid || !dateDrafts.validTo.valid;
-    const dirty = generalInformationDirty || ownerSelectionDirty || invalidDateDraft || localObjectiveDirty
+    const dirty = generalInformationDirty || ownerSelectionDirty || globalControlPickerOpen || invalidDateDraft || localObjectiveDirty
         || subprocessChanges.length > 0 || subprocessSelectionPending || localDrafts.length > 0 || localPending || localAuxiliaryDirty || objectiveChanges.length > 0;
 
     const activeTab = controlledTab ?? internalTab;
@@ -189,7 +195,7 @@ export default function OrganizationObjectPage({
         if (form.parentOrganizationId && (form.parentOrganizationId === value?.id || descendants.has(form.parentOrganizationId) || !allItems.some((item) => item.id === form.parentOrganizationId))) return setValidationError(t("organization.errors.invalidHierarchyMove", { defaultValue: "Invalid parent" })), false;
         if (form.validFrom && form.validTo && form.validFrom > form.validTo) return setValidationError(t("organization.validation.invalidValidityRange", { defaultValue: "Invalid validity range" })), false;
         if (!documentDraft.ready || documentDraft.invalid || documentDraft.uploading) return setValidationError(t("document.errors.finalize", { defaultValue: "Document drafts are not ready" })), false;
-        if (subprocessSelectionPending || (subprocessChanges.length > 0 && !subprocessReady) || !localReady || !objectiveReady || !ownerReady) return false;
+        if (globalControlPickerOpen || subprocessSelectionPending || (subprocessChanges.length > 0 && !subprocessReady) || !localReady || !objectiveReady || !ownerReady) return false;
         setValidationError(null);
         return true;
     };
@@ -197,10 +203,11 @@ export default function OrganizationObjectPage({
     const submit = async () => {
         if (readOnly || !validate()) return;
         const localChanges = toOrganizationLocalPayload(localDrafts);
+        const globalControlIds = globalControlDraft?.map(({ id }) => id);
         const subprocesses = subprocessChanges.map(({ subprocessId, operation, contextId, version }) => ({ subprocessId, operation, contextId, version }));
         const payload = mode === "create"
-            ? { code: form.code.trim(), name: form.name.trim(), organizationType: form.organizationType, organizationTypeId: form.organizationTypeId, parentOrganizationId: form.parentOrganizationId, ownerAssignments: ownerChanges, subprocesses, ...localChanges, organizationObjectiveChanges: objectiveChanges, location: form.location.trim() || null, description: form.description.trim() || null, validFrom: form.validFrom || null, validTo: form.validTo || null, documents: toDocumentAggregateRequest(documentDraft) } satisfies OrganizationNodeCreate
-            : { version: value?.version ?? 0, name: form.name.trim(), organizationType: form.organizationType, organizationTypeId: form.organizationTypeId, status: form.status, parentOrganizationId: form.parentOrganizationId, ownerAssignments: ownerChanges, subprocesses, ...localChanges, organizationObjectiveChanges: objectiveChanges, location: form.location.trim() || null, description: form.description.trim() || null, validFrom: form.validFrom || null, validTo: form.validTo || null, documents: toDocumentAggregateRequest(documentDraft) } satisfies OrganizationNodeUpdate;
+            ? { code: form.code.trim(), name: form.name.trim(), organizationType: form.organizationType, organizationTypeId: form.organizationTypeId, parentOrganizationId: form.parentOrganizationId, ownerAssignments: ownerChanges, globalControlIds, subprocesses, ...localChanges, organizationObjectiveChanges: objectiveChanges, location: form.location.trim() || null, description: form.description.trim() || null, validFrom: form.validFrom || null, validTo: form.validTo || null, documents: toDocumentAggregateRequest(documentDraft) } satisfies OrganizationNodeCreate
+            : { version: value?.version ?? 0, name: form.name.trim(), organizationType: form.organizationType, organizationTypeId: form.organizationTypeId, status: form.status, parentOrganizationId: form.parentOrganizationId, ownerAssignments: ownerChanges, globalControlIds, subprocesses, ...localChanges, organizationObjectiveChanges: objectiveChanges, location: form.location.trim() || null, description: form.description.trim() || null, validFrom: form.validFrom || null, validTo: form.validTo || null, documents: toDocumentAggregateRequest(documentDraft) } satisfies OrganizationNodeUpdate;
         if (await onSubmit(payload)) {
             setLocalDrafts([]);
             setObjectiveChanges([]);
@@ -209,6 +216,7 @@ export default function OrganizationObjectPage({
             setLocalObjectiveDirty(false);
             setOwnerChanges([]);
             setOwnerSelectionDirty(false);
+            setGlobalControlDraft(null);
             setSubprocessChanges([]);
             setSubprocessSelectionPending(false);
             setBaseline(JSON.stringify(normalized(form, mode)));
@@ -218,7 +226,7 @@ export default function OrganizationObjectPage({
 
     const saveDisabled = busy || organizationTypes.loading || Boolean(organizationTypes.error) || !form.organizationTypeId
         || !localReady || !objectiveReady || !ownerReady
-        || ownerSelectionDirty
+        || ownerSelectionDirty || globalControlPickerOpen
         || subprocessSelectionPending || (subprocessChanges.length > 0 && !subprocessReady)
         || invalidDateDraft
         || documentDraft.uploading
@@ -235,6 +243,7 @@ export default function OrganizationObjectPage({
             <Tab text={t("organization.tabs.subprocesses", { defaultValue: "Subprocesses" })} selected={activeTab === "subprocesses"} data-tab-key="subprocesses" />
             <Tab text={t("organization.tabs.risks", { defaultValue: "Risks" })} selected={activeTab === "risks"} data-tab-key="risks" />
             <Tab text={t("organization.tabs.controls", { defaultValue: "Controls" })} selected={activeTab === "controls"} data-tab-key="controls" />
+            <Tab text={t("organization.tabs.globalControls")} selected={activeTab === "globalControls"} data-tab-key="globalControls" />
             <Tab text={t("organization.tabs.regulations", { defaultValue: "Regulations" })} selected={activeTab === "regulations"} data-tab-key="regulations" />
             <Tab text={t("organization.tabs.objectives", { defaultValue: "Control Objectives" })} selected={activeTab === "objectives"} data-tab-key="objectives" />
             <Tab text={t("organization.tabs.businessObjectives", { defaultValue: "Objectives" })} selected={activeTab === "businessObjectives"} data-tab-key="businessObjectives" />
@@ -275,8 +284,15 @@ export default function OrganizationObjectPage({
                     onPendingChange={setSubprocessSelectionPending} onReadyChange={setSubprocessReady} />
                     : <MessageStrip design="Critical" hideCloseButton>{t("local.forbidden")}</MessageStrip>}
             </div>
-            <div style={{ display: activeTab !== "general" && activeTab !== "documents" && activeTab !== "owners" && activeTab !== "businessObjectives" && activeTab !== "subprocesses" ? "block" : "none" }}>
+            <div style={{ display: activeTab === "globalControls" ? "block" : "none" }}>
+                {controlAccess.view ? <OrganizationGlobalControlsTab assigned={value?.globalControls ?? EMPTY_GLOBAL_CONTROLS}
+                    draft={globalControlDraft} editable={!readOnly} busy={busy} open={globalControlPickerOpen}
+                    onOpenChange={setGlobalControlPickerOpen} onChange={setGlobalControlDraft} />
+                    : <MessageStrip design="Critical" hideCloseButton>{t("local.forbidden")}</MessageStrip>}
+            </div>
+            <div style={{ display: activeTab !== "general" && activeTab !== "documents" && activeTab !== "owners" && activeTab !== "businessObjectives" && activeTab !== "subprocesses" && activeTab !== "globalControls" ? "block" : "none" }}>
                 <OrganizationLocalDraftWorkspace organizationId={value?.id ?? null} tab={activeTab} editable={!readOnly} busy={busy}
+                    organizationValidity={{ validFrom: form.validFrom || null, validTo: form.validTo || null, active: form.status === "ACTIVE" }}
                     resetKey={value?.version ?? "create"} canonical={value?.localRelationships ?? undefined} subprocessChanges={subprocessChanges} drafts={localDrafts} onChange={setLocalDrafts}
                     onPendingChange={setLocalPending} onReadyChange={setLocalReady} onDirtyChange={setLocalAuxiliaryDirty} navigateWithinOrganization={onLocalNavigation} />
             </div>

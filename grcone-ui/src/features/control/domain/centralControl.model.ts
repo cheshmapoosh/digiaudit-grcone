@@ -2,7 +2,6 @@ import type { RequirementControlAssignment, RequirementControlAssignmentChange }
 import type { ControlControlObjectiveAssignment, ControlControlObjectiveAssignmentChange } from "@/features/control-control-objective-assignment";
 import type { RiskControlAssignment, RiskControlAssignmentChange } from "@/features/risk-control-assignment";
 import type { DocumentAggregateRequest } from "@/features/document";
-import type { ControlAccountGroupChange, ControlAccountGroupClassification } from "@/features/control-account-group";
 
 export type CentralControlStatus = "ACTIVE" | "INACTIVE" | "DELETED";
 export type CentralControlEditableStatus = Exclude<CentralControlStatus, "DELETED">;
@@ -87,7 +86,7 @@ export interface CentralControlSummary {
 }
 
 export interface CentralControlDetail extends CentralControlSummary {
-  relations?: Pick<CentralControlMutationResponse, "accountGroupClassifications" | "riskAssignments" | "controlObjectiveAssignments" | "requirementAssignments">;
+  relations?: Pick<CentralControlMutationResponse, "riskAssignments" | "controlObjectiveAssignments" | "requirementAssignments">;
   description: string | null;
   controlClass: CentralControlClass | null;
   importance: CentralControlImportance | null;
@@ -154,7 +153,6 @@ export interface CreateCentralControlCommand {
   validFrom: string | null;
   validTo: string | null;
   documents: DocumentAggregateRequest;
-  accountGroupChanges: ControlAccountGroupChange[];
   riskAssignments: RiskControlAssignmentChange[];
   controlObjectiveAssignments: ControlControlObjectiveAssignmentChange[];
   requirementAssignments: RequirementControlAssignmentChange[];
@@ -172,7 +170,6 @@ export interface CentralControlMutationResponse {
   revisionId: string;
   version: number;
   finalizedDocuments: unknown[];
-  accountGroupClassifications: ControlAccountGroupClassification[];
   riskAssignments: RiskControlAssignment[];
   controlObjectiveAssignments: ControlControlObjectiveAssignment[];
   requirementAssignments: RequirementControlAssignment[];

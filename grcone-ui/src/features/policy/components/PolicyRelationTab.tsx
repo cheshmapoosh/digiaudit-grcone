@@ -146,8 +146,22 @@ async function readOptions(kind: PolicyRelationKind): Promise<unknown[]> {
   }
 }
 
+async function readSelectionHierarchy(kind: PolicyRelationKind): Promise<HierarchySelectionNode[]> {
+  if (kind === "organization") {
+    const nodes = await new OrganizationApiRepo().list();
+    return nodes.filter(node => node.status !== "DELETED").map(node => ({
+      id: node.id, parentId: node.parentOrganizationId, code: node.code, name: node.name, selectable: false,
+    }));
+  }
+  const nodes = await new ProcessApiRepo().list();
+  return nodes.filter(node => node.status !== "DELETED" && (kind !== "subprocess" || node.nodeType === "PROCESS")).map(node => ({
+    id: `node:${node.id}`, parentId: node.parentId ? `node:${node.parentId}` : null, code: node.code, name: node.title, selectable: false,
+  }));
+}
+
 export default function PolicyRelationTab({ kind, policyId, policyValidFrom, policyValidTo, readOnly, canView, canManage, busy, onChanges, onInvalid, onPendingChange, canonicalRows }: Props) {
   const { t } = useTranslation();
+  const editable = !readOnly && canManage;
   const [rows, setRows] = useState<Row[]>(() => canonicalRows ? normalizeRows(kind, canonicalRows) : []); const [options, setOptions] = useState<Choice[]>([]);
   const [ancestors, setAncestors] = useState<HierarchySelectionNode[]>([]);
   const [drafts, setDrafts] = useState<Record<string, PolicyRelationDraft>>({});
@@ -162,12 +176,15 @@ export default function PolicyRelationTab({ kind, policyId, policyValidFrom, pol
     if (!canView) return;
     const current = ++generation.current;
     void Promise.resolve().then(async () => {
+      if (current !== generation.current) return;
       setLoading(true);
+      setError(false);
       try {
         const [live, deleted, choices, hierarchy] = await Promise.all([
-          canonicalRows ? Promise.resolve(canonicalRows) : policyId ? readRows(kind, policyId) : Promise.resolve([]), policyId ? readRows(kind, policyId, true) : Promise.resolve([]),
-          readOptions(kind), kind === "organization" ? new OrganizationApiRepo().list().then(nodes => nodes.filter(node => node.status !== "DELETED").map(node => ({ id: node.id, parentId: node.parentOrganizationId, code: node.code, name: node.name, selectable: false })))
-            : new ProcessApiRepo().list().then(nodes => nodes.filter(node => node.status !== "DELETED" && (kind !== "subprocess" || node.nodeType === "PROCESS")).map(node => ({ id: `node:${node.id}`, parentId: node.parentId ? `node:${node.parentId}` : null, code: node.code, name: node.title, selectable: false }))),
+          canonicalRows ?? (policyId ? readRows(kind, policyId) : []),
+          editable && policyId ? readRows(kind, policyId, true) : [],
+          editable ? readOptions(kind) : [],
+          editable ? readSelectionHierarchy(kind) : [],
         ]);
         if (current !== generation.current) return;
         const latest = new Map<string, Row>();
@@ -175,12 +192,14 @@ export default function PolicyRelationTab({ kind, policyId, policyValidFrom, pol
           const previous = latest.get(row.endpointId);
           if (!previous || (previous.version ?? -1) <= (row.version ?? -1)) latest.set(row.endpointId, row);
         }
-        setRows([...latest.values()]); setOptions(normalizeOptions(kind, choices)); setAncestors(hierarchy); setError(false);
+        setRows([...latest.values()]);
+        setOptions(normalizeOptions(kind, choices));
+        setAncestors(hierarchy);
       } catch { if (current === generation.current) setError(true); }
       finally { if (current === generation.current) setLoading(false); }
     });
     return () => { generation.current += 1; };
-  }, [kind, policyId, canView, reload, canonicalRows]);
+  }, [kind, policyId, canView, editable, reload, canonicalRows]);
   const change = (next: Record<string, PolicyRelationDraft>) => { setDrafts(next); onChanges(Object.values(next)); };
   const effective = useMemo(() => {
     const result = rows.map(row => ({ ...row, draft: drafts[row.endpointId] ?? null }));
@@ -191,20 +210,24 @@ export default function PolicyRelationTab({ kind, policyId, policyValidFrom, pol
     }
     return result;
   }, [rows, drafts, options]);
-  const invalid = effective.some(row => {
+  const invalid = !readOnly && effective.some(row => {
     if (row.draft?.operation === "DELETE") return false;
     const dates = displayDates(row, row.draft); return Boolean(dates.from && dates.to && dates.from > dates.to);
   });
-  useEffect(() => onInvalid(canView && (loading || error || pickerOpen || invalid)), [canView, loading, error, pickerOpen, invalid, onInvalid]);
-  const pending = !readOnly && pickerOpen;
-  useEffect(() => onPendingChange(pending), [pending, onPendingChange]);
+  useEffect(() => {
+    if (!readOnly) onInvalid(canView && (loading || error || pickerOpen || invalid));
+  }, [readOnly, canView, loading, error, pickerOpen, invalid, onInvalid]);
+  useEffect(() => {
+    if (!readOnly) onPendingChange(pickerOpen);
+  }, [readOnly, pickerOpen, onPendingChange]);
   const visible = effective.filter(row => row.draft || row.status !== "DELETED" && (filter === "ALL" || row.status === filter) && `${row.code} ${row.title} ${row.context}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const nodes = useMemo(() => {
+    if (!editable) return [];
     const occupied = new Set(effective.filter(row => displayStatus(row, row.draft) !== "DELETED").map(row => row.endpointId));
     return policySelectionHierarchy(ancestors, options, occupied, {
       assigned: t("policy.relations.selection.assigned"), unavailable: t("catalogRelation.unavailable"),
     });
-  }, [ancestors, effective, options, t]);
+  }, [ancestors, editable, effective, options, t]);
   const eligibleSelection = new Set(nodes.filter(node => node.selectable).map(node => node.id));
   const validSelection = pickerSelection.size > 0 && [...pickerSelection].every(id => eligibleSelection.has(id));
   const openPicker = () => {
@@ -264,11 +287,11 @@ export default function PolicyRelationTab({ kind, policyId, policyValidFrom, pol
   ];
   if (!canView) return <MessageStrip design="Information">{t("policy.relations.noAccess")}</MessageStrip>;
   return <section className="policyRelationTab">
-    <CatalogRelationToolbar title={t(TAB_LABELS[kind])} search={search} onSearch={setSearch} filter={filter} onFilter={setFilter} editable={!readOnly && canManage} busy={busy || loading}
+    <CatalogRelationToolbar title={t(TAB_LABELS[kind])} search={search} onSearch={setSearch} filter={filter} onFilter={setFilter} editable={editable} busy={busy || loading}
       canSelect={!error} onSelect={openPicker} canActivate={affected("ACTIVE").length > 0} onActivate={() => batch("ACTIVE")} canInactivate={affected("INACTIVE").length > 0} onInactivate={() => batch("INACTIVE")} canDelete={affected("DELETED").length > 0} onDelete={() => batch("DELETED")} />
     {error ? <MessageStrip design="Negative" hideCloseButton>{t("policy.relations.loadError")}<CatalogActionButton onClick={() => setReload(value => value + 1)}>{t("catalogRelation.retry")}</CatalogActionButton></MessageStrip> : null}
     {invalid ? <MessageStrip design="Negative" hideCloseButton>{t("catalogRelation.invalid")}</MessageStrip> : null}
-    <CatalogRelationTable rows={visible} columns={columns} rowKey={row => row.endpointId} accessibleName={t("policy.relations.reference")} selectable={!readOnly && canManage} selectedKeys={selected} onSelectionChange={setSelected} loading={loading} busy={busy} emptyText={t("catalogRelation.empty")} />
+    {!error || visible.length > 0 ? <CatalogRelationTable rows={visible} columns={columns} rowKey={row => row.endpointId} accessibleName={t("policy.relations.reference")} selectable={editable} selectedKeys={selected} onSelectionChange={setSelected} loading={loading} busy={busy} emptyText={t("catalogRelation.empty")} /> : null}
     {pickerOpen ? <HierarchyMultiSelectionDialog key={`policy-selection:${kind}`} open
       title={t(`policy.relations.selection.${kind}.title`)} searchAccessibleName={t(`policy.relations.selection.${kind}.search`)}
       nodes={nodes} selectedIds={EMPTY_SELECTION}

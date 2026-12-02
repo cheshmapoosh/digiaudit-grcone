@@ -45,6 +45,10 @@ function translatedUi5Text(key: string, params: Array<number | string>): string 
     if (!isPersian()) return null;
 
     switch (key) {
+        case "SEARCH":
+            return i18n.t("common.search");
+        case "CANCEL":
+            return i18n.t("common.cancel");
         case "TABLE_NO_DATA":
             return i18n.t("common.noData");
         case "USER_MENU_SIGN_OUT_BUTTON_TXT":

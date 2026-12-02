@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 public class MasterDataStructuralDependencyChecker {
   private static final List<String> ORGANIZATION_DEPENDENCY_QUERIES =
       List.of(
+          "select count(*) from organization_global_control_assignment where profile_id = ? and organization_id = ? and status = 'ACTIVE'",
           "select count(*) from organization_owner_assignment where profile_id = ? and organization_id = ? and status <> 'DELETED'",
           "select count(*) from local_organization_subprocess_scope where profile_id = ? and organization_id = ?",
           "select count(*) from local_policy_organization_scope where profile_id = ? and organization_id = ?",
@@ -37,8 +38,7 @@ public class MasterDataStructuralDependencyChecker {
           "select count(*) from central_control_control_objective_assignment where profile_id = ? and control_id = ? and status <> 'DELETED'",
           "select count(*) from central_requirement_control_assignment where profile_id = ? and control_id = ? and status <> 'DELETED'",
           "select count(*) from central_subprocess_control_scope where profile_id = ? and control_id = ?",
-          "select count(*) from local_subprocess_control_scope where profile_id = ? and control_id = ?",
-          "select count(*) from central_control_account_group where profile_id = ? and control_id = ?");
+          "select count(*) from local_subprocess_control_scope where profile_id = ? and control_id = ?");
   private static final List<String> CENTRAL_CONTROL_OBJECTIVE_DEPENDENCY_QUERIES =
       List.of(
           "select count(*) from central_risk_control_objective_assignment where profile_id = ? and control_objective_id = ? and status <> 'DELETED'",
@@ -46,8 +46,6 @@ public class MasterDataStructuralDependencyChecker {
           "select count(*) from central_subprocess_control_objective_scope where profile_id = ? and "
               + " control_objective_id = ?",
           "select count(*) from local_subprocess_control_objective_scope where profile_id = ? and control_objective_id"
-              + " = ?",
-          "select count(*) from central_control_objective_account_group where profile_id = ? and control_objective_id"
               + " = ?");
   private static final List<String> CENTRAL_RISK_TEMPLATE_DEPENDENCY_QUERIES =
       List.of(
@@ -58,10 +56,7 @@ public class MasterDataStructuralDependencyChecker {
           "select count(*) from local_subprocess_risk_scope where profile_id = ? and risk_template_id = ?");
   private static final List<String> CENTRAL_ACCOUNT_GROUP_DEPENDENCY_QUERIES =
       List.of(
-          "select count(*) from central_account_group_risk_assignment where profile_id = ? and account_group_id = ? and status <> 'DELETED'",
-          "select count(*) from central_control_account_group where profile_id = ? and account_group_id = ?",
-          "select count(*) from central_control_objective_account_group where profile_id = ? and account_group_id ="
-              + " ?");
+          "select count(*) from central_account_group_risk_assignment where profile_id = ? and account_group_id = ? and status <> 'DELETED'");
   private static final List<String> CENTRAL_REQUIREMENT_DEPENDENCY_QUERIES =
       List.of(
           "select count(*) from central_requirement_control_assignment where profile_id = ? and requirement_id = ? and status <> 'DELETED'",
@@ -132,6 +127,10 @@ public class MasterDataStructuralDependencyChecker {
 
   public boolean organizationHasApprovedDependencies(UUID organizationId) {
     return anyExists(ORGANIZATION_DEPENDENCY_QUERIES, organizationId);
+  }
+
+  public boolean globalControlHasOrganizationAssignments(UUID globalControlId) {
+    return exists("select count(*) from organization_global_control_assignment where profile_id = ? and global_control_id = ? and status = 'ACTIVE'", globalControlId);
   }
 
   public boolean centralProcessHasApprovedDependencies(UUID processId) {

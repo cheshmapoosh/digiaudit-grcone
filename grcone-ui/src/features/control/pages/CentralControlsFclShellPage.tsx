@@ -104,13 +104,13 @@ export default function CentralControlsFclShellPage() {
       case "INVALID_CONTROL_FREQUENCY": return t("control.errors.invalidFrequency");
       case "INVALID_CONTROL_EVENT_DESCRIPTION": return t("control.errors.invalidEventDescription");
       case "DEPENDENCY_EXISTS": return t("control.errors.dependencies");
-      case "DUPLICATE_RELATION": return t("controlAccountGroup.errors.duplicate");
-      case "CONTROL_ACCOUNT_GROUP_ENDPOINT_NOT_ACTIVE": return t("controlAccountGroup.errors.endpointInactive");
-      case "CONTROL_ACCOUNT_GROUP_CHANGE_INVALID": return t("controlAccountGroup.errors.invalidChange");
-      case "CENTRAL_CONTROL_ACCOUNT_GROUP_NOT_FOUND":
-      case "CONTROL_ACCOUNT_GROUP_ENDPOINT_NOT_FOUND": return t("controlAccountGroup.errors.notFound");
-      case "INVALID_LIFECYCLE_TRANSITION": return t("controlAccountGroup.errors.lifecycle");
-      case "FORBIDDEN": return t("controlAccountGroup.errors.forbidden");
+      case "DUPLICATE_RELATION": return t("centralAssignment.errors.duplicate");
+      case "CONTROL_SCOPE_ENDPOINT_NOT_ACTIVE": return t("controlScope.errors.endpointInactive");
+      case "CONTROL_SCOPE_VALIDITY_OUTSIDE_ENDPOINTS": return t("controlScope.errors.validityOutsideEndpoints");
+      case "CONTROL_SCOPE_ENDPOINT_NOT_FOUND": return t("controlScope.errors.notFound");
+      case "SUBPROCESS_NOT_FOUND": return t("process.errors.notFound");
+      case "HIERARCHY_BUSY": return t("process.errors.hierarchyBusy");
+      case "MASTER_DATA_ACCESS_DENIED": return t("common.dataAccessRequired");
       default: return fallback;
     }
   }, [t]);
@@ -261,7 +261,16 @@ export default function CentralControlsFclShellPage() {
       void loadRows();
       return true;
     } catch (error) {
-      setDocumentError(toDocumentAggregateDraftError(error)); setObjectError(mapError(error, t(modalMode === "create" ? "control.errors.create" : "control.errors.update"))); return false;
+      const documentFailure = toDocumentAggregateDraftError(error);
+      setDocumentError(documentFailure);
+      const code = (error as { code?: string } | null)?.code;
+      const selectedSubprocess = modalMode === "create" && (payload as CreateCentralControlCommand).initialSubprocess;
+      if (!documentFailure && selectedSubprocess && (code?.startsWith("CONTROL_SCOPE_") || code === "SUBPROCESS_NOT_FOUND"
+        || code === "DATE_RANGE_INVALID" || code === "VERSION_CONFLICT")) setActiveTab("subprocesses");
+      const fallback = t(modalMode === "create" ? "control.errors.create" : "control.errors.update");
+      setObjectError(!documentFailure && selectedSubprocess && code === "DATE_RANGE_INVALID"
+        ? t("process.errors.controlValidityDisjoint") : mapError(error, fallback));
+      return false;
     } finally { setBusy(false); }
   }, [loadRows, mapError, modalMode, modalValue, t]);
 

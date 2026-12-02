@@ -2,7 +2,7 @@ import { DialogFooterBar } from "@/shared/components/DialogFooter";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { CatalogActionButton as Button } from "@/shared/components/CatalogActionButton";
-import { Label, ObjectStatus, Text, Title } from "@ui5/webcomponents-react";
+import { Bar, Label, ObjectStatus, Text, Title } from "@ui5/webcomponents-react";
 
 import { formatPersianDate } from "@/shared/utils/date.utils";
 import type { CentralRegulationAnyDetail } from "../domain/centralRegulation.model";
@@ -21,7 +21,7 @@ interface Props {
 function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="regulationSummaryRow">
-      <Label showColon>{label}</Label>
+      <Label showColon wrappingType="None">{label}</Label>
       <div>{value}</div>
     </div>
   );
@@ -47,9 +47,9 @@ export default function CentralRegulationSummaryPanel({
 
   return (
     <div className="regulationSummaryPanel">
-      <Title level="H4">{t("common.details")}</Title>
+      <Bar startContent={<Title level="H4">{t("common.details")}</Title>} />
       <div className="regulationSummaryGrid">
-        <Row label={t("regulation.fields.code")} value={<Text>{value.code}</Text>} />
+        <Row label={t(node.type === "GROUP" ? "regulation.fields.groupCode" : "regulation.fields.code")} value={<Text>{value.code}</Text>} />
         <Row label={t("regulation.fields.name")} value={<Text>{value.title}</Text>} />
         <Row
           label={t("regulation.fields.type")}

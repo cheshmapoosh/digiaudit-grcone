@@ -69,15 +69,13 @@ export interface RiskScopeChange {
 export interface RiskScopeDraftState {
   changes: RiskScopeChange[];
   dirty: boolean;
-  ready: boolean;
-  invalid: boolean;
+  saveBlocker: string | null;
 }
 
 export const EMPTY_RISK_SCOPE_DRAFT_STATE: RiskScopeDraftState = {
   changes: [],
   dirty: false,
-  ready: true,
-  invalid: false,
+  saveBlocker: null,
 };
 
 export interface RiskScopePermissions {

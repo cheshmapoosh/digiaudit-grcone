@@ -12,8 +12,6 @@ import { EMPTY_CONTROL_SCOPE_DRAFT_STATE, SubprocessControlScopesTab, useControl
 import { EMPTY_RISK_SCOPE_DRAFT_STATE, SubprocessRiskScopesTab, useRiskScopePermissions, type RiskScopeDraftState } from "@/features/risk-scope";
 import { EMPTY_CONTROL_OBJECTIVE_SCOPE_DRAFT_STATE, SubprocessControlObjectiveScopesTab, useControlObjectiveScopePermissions, type ControlObjectiveScopeDraftState } from "@/features/control-objective-scope";
 import { EMPTY_REQUIREMENT_SCOPE_DRAFT_STATE, SubprocessRequirementScopesTab, useRequirementScopePermissions, type RequirementScopeDraftState } from "@/features/requirement-scope";
-import { SubprocessAccountGroupsTab, useControlAccountGroupPermissions } from "@/features/control-account-group";
-import { useControlObjectiveAccountGroupPermissions } from "@/features/control-objective-account-group";
 import { DetailTabContainer } from "@/shared/components/DetailTabContainer";
 import { PersianDatePicker, type PersianDateDraftState } from "@/shared/components/PersianDatePicker";
 import { formatPersianDate } from "@/shared/utils/date.utils";
@@ -22,7 +20,7 @@ import { buildTree, collectDescendantIds } from "../utils/process.tree";
 import "./process-object-page.css";
 
 export type ProcessObjectMode = "create" | "edit" | "view";
-export type ProcessTabKey = "general" | "controls" | "requirements" | "controlObjectives" | "accountGroups" | "riskTemplates" | "documents";
+export type ProcessTabKey = "general" | "controls" | "requirements" | "controlObjectives" | "riskTemplates" | "documents";
 
 interface ProcessFormState {
     code: string;
@@ -90,8 +88,6 @@ export default function ProcessObjectPage({ mode, allItems, value, parent, reque
     const { t } = useTranslation();
     const { manage } = useMasterDataAccess("PROCESS");
     const controlScopePermissions = useControlScopePermissions();
-    const accountGroupClassificationPermissions = useControlAccountGroupPermissions();
-    const objectiveAccountGroupClassificationPermissions = useControlObjectiveAccountGroupPermissions();
     const riskScopePermissions = useRiskScopePermissions();
     const controlObjectiveScopePermissions = useControlObjectiveScopePermissions();
     const requirementScopePermissions = useRequirementScopePermissions();
@@ -112,10 +108,32 @@ export default function ProcessObjectPage({ mode, allItems, value, parent, reque
     const scope = mode === "create" ? `CREATE:${requestedNodeType ?? "PROCESS"}:${parent?.id ?? "ROOT"}` : value?.id ?? "EMPTY";
     const scopeRef = useRef(scope);
     const generalInformationDirty = JSON.stringify(normalized(form, mode)) !== baseline;
+    const subprocessValidity = useMemo(() => ({
+        validFrom: optional(form.validFrom),
+        validTo: optional(form.validTo),
+    }), [form.validFrom, form.validTo]);
     const invalidDateDraft = !dateDrafts.validFrom.valid || !dateDrafts.validTo.valid;
     const dirty = generalInformationDirty || invalidDateDraft || documentDraft.dirty || controlScopeDraft.dirty || riskScopeDraft.dirty || controlObjectiveScopeDraft.dirty || requirementScopeDraft.dirty;
     const activeTab = controlledTab ?? internalTab;
     const readOnly = mode === "view";
+    const scopeBlocker = form.nodeType === "SUBPROCESS" ? ([
+        { tab: "controls", reason: controlScopeDraft.saveBlocker },
+        { tab: "requirements", reason: requirementScopeDraft.saveBlocker },
+        { tab: "controlObjectives", reason: controlObjectiveScopeDraft.saveBlocker },
+        { tab: "riskTemplates", reason: riskScopeDraft.saveBlocker },
+    ] as const).find(issue => issue.reason) : undefined;
+    const documentBlocker = documentDraft.uploading ? t("process.validation.documentUploading")
+        : documentDraft.invalid || !documentDraft.ready ? t("document.errors.finalize") : null;
+    const generalBlocker = invalidDateDraft ? t("process.validation.invalidDate")
+        : subprocessValidity.validFrom && subprocessValidity.validTo && subprocessValidity.validFrom > subprocessValidity.validTo
+            ? t("process.validation.invalidValidityRange") : null;
+    const saveBlocker = generalBlocker ? { tab: "general", reason: generalBlocker } as const
+        : documentBlocker ? { tab: "documents", reason: documentBlocker } as const : scopeBlocker;
+
+    const selectTab = (tab: ProcessTabKey) => {
+        if (!controlledTab) setInternalTab(tab);
+        onActiveTabChange?.(tab);
+    };
 
     useEffect(() => {
         if (scopeRef.current !== scope || !dirty) {
@@ -142,18 +160,15 @@ export default function ProcessObjectPage({ mode, allItems, value, parent, reque
     const change = <K extends keyof ProcessFormState>(key: K, next: ProcessFormState[K]) => setForm((current) => ({ ...current, [key]: next }));
 
     const validate = () => {
-        if (mode === "create" && !form.code.trim()) return setValidationError(t("process.validation.codeRequired", { defaultValue: "Code is required" })), false;
-        if (!form.title.trim()) return setValidationError(t("process.validation.titleRequired", { defaultValue: "Title is required" })), false;
-        if (form.nodeType === "SUBPROCESS" && !form.parentId) return setValidationError(t("process.validation.processRequired", { defaultValue: "Owning process is required" })), false;
-        if (invalidDateDraft) return setValidationError(t("process.validation.invalidDate", { defaultValue: "Invalid date" })), false;
-        if (form.parentId && !processParents.some((item) => item.id === form.parentId)) return setValidationError(t("process.errors.invalidHierarchyMove", { defaultValue: "Invalid parent" })), false;
-        if (form.validFrom && form.validTo && form.validFrom > form.validTo) return setValidationError(t("process.validation.invalidValidityRange", { defaultValue: "Invalid validity range" })), false;
-        if (!documentDraft.ready || documentDraft.invalid || documentDraft.uploading) return setValidationError(t("document.errors.finalize", { defaultValue: "Document drafts are not ready" })), false;
-        if (form.nodeType === "SUBPROCESS" && (!controlScopeDraft.ready || controlScopeDraft.invalid)) return setValidationError(t("controlScope.validation.notReady")), false;
-        if (form.nodeType === "SUBPROCESS" && (!riskScopeDraft.ready || riskScopeDraft.invalid)) return setValidationError(t("riskScope.validation.notReady")), false;
-        if (form.nodeType === "SUBPROCESS" && (!controlObjectiveScopeDraft.ready || controlObjectiveScopeDraft.invalid)) return setValidationError(t("controlObjectiveScope.validation.notReady")), false;
-        if (form.nodeType === "SUBPROCESS" && (!requirementScopeDraft.ready || requirementScopeDraft.invalid)) return setValidationError(t("requirementScope.validation.notReady")), false;
-        setValidationError(null); return true;
+        if (saveBlocker) { selectTab(saveBlocker.tab); return false; }
+        const reason = mode === "create" && !form.code.trim() ? t("process.validation.codeRequired")
+            : !form.title.trim() ? t("process.validation.titleRequired")
+            : form.nodeType === "SUBPROCESS" && !form.parentId ? t("process.validation.processRequired")
+            : form.parentId && !processParents.some(item => item.id === form.parentId) ? t("process.errors.invalidHierarchyMove")
+            : null;
+        setValidationError(reason);
+        if (reason) selectTab("general");
+        return !reason;
     };
 
     const submit = async () => {
@@ -166,8 +181,7 @@ export default function ProcessObjectPage({ mode, allItems, value, parent, reque
     };
 
 
-    const saveDisabled = busy || invalidDateDraft || documentDraft.uploading || documentDraft.invalid || !documentDraft.ready
-        || (form.nodeType === "SUBPROCESS" && [controlScopeDraft, riskScopeDraft, controlObjectiveScopeDraft, requirementScopeDraft].some(draft => !draft.ready || draft.invalid))
+    const saveDisabled = busy || Boolean(saveBlocker)
         || (!generalInformationDirty && !documentDraft.dirty && !controlScopeDraft.dirty && !riskScopeDraft.dirty && !controlObjectiveScopeDraft.dirty && !requirementScopeDraft.dirty);
 
     return (
@@ -177,14 +191,13 @@ export default function ProcessObjectPage({ mode, allItems, value, parent, reque
                     parentId={form.parentId} required={form.nodeType === "SUBPROCESS"}
                     parent={selectedParent ? { code: selectedParent.code, title: selectedParent.title, type: nodeTypeLabel(selectedParent.nodeType, t), status: selectedParent.status } : null} />
 
-                <DetailTabContainer onTabSelect={(event) => { const key = event.detail.tab.getAttribute("data-tab-key") as ProcessTabKey | null; if (key) { if (!controlledTab) setInternalTab(key); onActiveTabChange?.(key); } }}>
+                <DetailTabContainer onTabSelect={(event) => { const key = event.detail.tab.getAttribute("data-tab-key") as ProcessTabKey | null; if (key) selectTab(key); }}>
                     <Tab text={t("process.tabs.general", { defaultValue: "General Information" })} selected={activeTab === "general"} data-tab-key="general" />
                     {form.nodeType === "SUBPROCESS" ? (
                         <>
                             <Tab text={t("process.tabs.controls", { defaultValue: "Controls" })} selected={activeTab === "controls"} disabled={!controlScopePermissions.view} data-tab-key="controls" />
                             <Tab text={t("process.tabs.requirements")} selected={activeTab === "requirements"} disabled={!requirementScopePermissions.view} data-tab-key="requirements" />
                             <Tab text={t("process.tabs.controlObjectives", { defaultValue: "Control Objectives" })} selected={activeTab === "controlObjectives"} disabled={!controlObjectiveScopePermissions.view} data-tab-key="controlObjectives" />
-                            <Tab text={t("process.tabs.accountGroups", { defaultValue: "Account Groups" })} selected={activeTab === "accountGroups"} disabled={!value?.id || !((controlScopePermissions.view && accountGroupClassificationPermissions.view) || (controlObjectiveScopePermissions.view && objectiveAccountGroupClassificationPermissions.view))} data-tab-key="accountGroups" />
                             <Tab text={t("process.tabs.riskTemplates", { defaultValue: "Risk Templates" })} selected={activeTab === "riskTemplates"} disabled={!riskScopePermissions.view} data-tab-key="riskTemplates" />
                         </>
                     ) : null}
@@ -203,23 +216,26 @@ export default function ProcessObjectPage({ mode, allItems, value, parent, reque
                         <FormField label={t("process.fields.description", { defaultValue: "Description" })} fullWidth>{readOnly ? <Text className="objectPageValue">{(form.description) || "—"}</Text> : <TextArea rows={3} value={form.description} readonly={readOnly} disabled={busy} onInput={(e) => change("description", readValue(e))} />}</FormField>
                     </CatalogFormGrid></div>
                     <div style={{ display: activeTab === "controls" ? "block" : "none" }}>
-                        {form.nodeType === "SUBPROCESS" ? <SubprocessControlScopesTab canonicalRows={value?.controlScopes} subprocessId={value?.id || null} readOnly={readOnly} busy={busy} onDraftStateChange={setControlScopeDraft} /> : null}
+                        {form.nodeType === "SUBPROCESS" ? <SubprocessControlScopesTab canonicalRows={value?.controlScopes} subprocessId={value?.id || null} subprocessValidity={subprocessValidity} readOnly={readOnly} busy={busy} onDraftStateChange={setControlScopeDraft} /> : null}
                     </div>
                     <div style={{ display: activeTab === "riskTemplates" ? "block" : "none" }}>
-                        {form.nodeType === "SUBPROCESS" ? <SubprocessRiskScopesTab canonicalRows={value?.riskScopes} subprocessId={value?.id || null} readOnly={readOnly} busy={busy} onDraftStateChange={setRiskScopeDraft} /> : null}
+                        {form.nodeType === "SUBPROCESS" ? <SubprocessRiskScopesTab canonicalRows={value?.riskScopes} subprocessId={value?.id || null} subprocessValidity={subprocessValidity} readOnly={readOnly} busy={busy} onDraftStateChange={setRiskScopeDraft} /> : null}
                     </div>
                     <div style={{ display: activeTab === "controlObjectives" ? "block" : "none" }}>
-                        {form.nodeType === "SUBPROCESS" ? <SubprocessControlObjectiveScopesTab canonicalRows={value?.controlObjectiveScopes} subprocessId={value?.id || null} readOnly={readOnly} busy={busy} onDraftStateChange={setControlObjectiveScopeDraft} /> : null}
+                        {form.nodeType === "SUBPROCESS" ? <SubprocessControlObjectiveScopesTab canonicalRows={value?.controlObjectiveScopes} subprocessId={value?.id || null} subprocessValidity={subprocessValidity} readOnly={readOnly} busy={busy} onDraftStateChange={setControlObjectiveScopeDraft} /> : null}
                     </div>
                     <div style={{ display: activeTab === "requirements" ? "block" : "none" }}>
-                        {form.nodeType === "SUBPROCESS" ? <SubprocessRequirementScopesTab canonicalRows={value?.requirementScopes} subprocessId={value?.id || null} readOnly={readOnly} busy={busy} onDraftStateChange={setRequirementScopeDraft} /> : null}
-                    </div>
-                    <div style={{ display: activeTab === "accountGroups" ? "block" : "none" }}>
-                        {form.nodeType === "SUBPROCESS" && value?.id ? <SubprocessAccountGroupsTab subprocessId={value.id} /> : null}
+                        {form.nodeType === "SUBPROCESS" ? <SubprocessRequirementScopesTab canonicalRows={value?.requirementScopes} subprocessId={value?.id || null} subprocessValidity={subprocessValidity} readOnly={readOnly} busy={busy} onDraftStateChange={setRequirementScopeDraft} /> : null}
                     </div>
                     <div style={{ display: activeTab === "documents" ? "block" : "none" }}><DocumentManager title={t("process.tabs.documents", { defaultValue: "Documents" })} targetType={documentTarget(form.nodeType)} targetId={value?.id || null} readOnly={readOnly} showActions={!readOnly} busy={busy} persistenceMode="PARENT_SAVE" aggregateError={documentAggregateError} onDirtyChange={onDocumentDirtyChange} onDraftStateChange={setDocumentDraft} /></div>
                 </div>
 
+                {!readOnly && !busy && saveBlocker ? <MessageStrip design="Critical" hideCloseButton>
+                    {t("process.validation.saveBlocked", { tab: t(`process.tabs.${saveBlocker.tab}`), reason: saveBlocker.reason })}
+                    {activeTab !== saveBlocker.tab ? <Button design="Transparent" onClick={() => selectTab(saveBlocker.tab)}>
+                        {t("process.validation.openTab", { tab: t(`process.tabs.${saveBlocker.tab}`) })}
+                    </Button> : null}
+                </MessageStrip> : null}
                 <DialogFooter>{mode === "view" ? <>
                     <Button design="Emphasized" hidden={!manage} disabled={busy || !onEdit} onClick={onEdit}>{t("common.edit", { defaultValue: "Edit" })}</Button>
                 </> : <Button design="Emphasized" disabled={saveDisabled} onClick={() => void submit()}>{t("common.save", { defaultValue: "Save" })}</Button>}<Button design="Transparent" disabled={busy} onClick={onCancel}>{mode === "view" ? t("common.close", { defaultValue: "Close" }) : t("common.cancel", { defaultValue: "Cancel" })}</Button></DialogFooter>

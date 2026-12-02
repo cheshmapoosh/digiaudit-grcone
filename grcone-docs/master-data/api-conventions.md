@@ -253,31 +253,7 @@ The Control Scope command alone may receive the documented recommendation-code f
 
 No scope command accepts an arbitrary `definitionType` + `definitionId` pair.
 
-Central classification commands are type-specific.
-
-Prompt 7.5 binds Control–Account Group classification mutation ownership to the existing
-Control aggregate `POST/PATCH` Save. Its typed `accountGroupChanges` change set is prepared
-and applied in the Control transaction; omission or an empty list means no classification
-changes. The response retains the Control aggregate fields and conditionally includes safe
-canonical `accountGroupClassifications` for callers with classification VIEW authority.
-There is no browser row-mutation chain or standalone classification mutation owner.
-
-Account Group aggregate `POST/PATCH` also accepts optional `controlsToAdd`
-entries with `controlId` and the observed Control `version`. The additions
-require REFERENCE and CONTROL manage permissions and share the Account Group
-transaction. A Save with additions returns the canonical `controlClassifications`
-for that Account Group.
-
-The same Account Group Save accepts optional `controlObjectivesToAdd` entries
-with `controlObjectiveId` and the observed Control Objective `version`.
-The same manage permissions apply. Saves with these additions return
-`controlObjectiveClassifications` for the Account Group.
-
-Account Group aggregate `PATCH` accepts `controlLifecycleChanges` and
-`controlObjectiveLifecycleChanges`. Each entry carries the matching endpoint ID,
-`classificationId`, the classification `version`, and an `operation` of
-`ACTIVATE`, `INACTIVATE`, or `DELETE`. The operation targets the exact link.
-The same Save returns the canonical rows for each changed classification type.
+The [Account Group Control classification retirement](accepted-corrections/2026-12-02-retire-account-group-control-classifications.md) removes both classification change sets and the derived Subprocess Account Groups route.
 
 Account Group aggregate `POST/PATCH` accepts optional `riskTemplatesToAdd` entries
 with `riskTemplateId` and the selected template's `version`. `PATCH` also accepts
@@ -287,26 +263,6 @@ collections require REFERENCE manage and RISK read access. The response includes
 canonical `riskAssignments` when that collection changes.
 `GET /api/master-data/central/account-groups/{id}/risk-assignments` returns live
 links and requires read access to both areas. The server resolves the current profile.
-
-```text
-POST /api/master-data/central/controls/{controlId}/account-groups/{accountGroupId}
-POST /api/master-data/central/control-objectives/{controlObjectiveId}/account-groups/{accountGroupId}
-```
-
-Prompt 7.5 also exposes typed Control/Account Group inverse reads and the query-only
-`GET /api/master-data/central/subprocesses/{subprocessId}/account-groups` projection. The
-Subprocess result is derived through exact non-deleted Control Scope and exact non-deleted
-Control classification rows, deduplicates exact Account Group IDs, and retains safe
-contributing-Control attribution. It does not persist or mutate a Subprocess–Account Group relation.
-
-Prompt 7.6 binds Control Objective–Account Group classification mutation ownership to the
-existing Control Objective aggregate `POST/PATCH` Save through nullable `accountGroupChanges`.
-It exposes owner, deleted-owner, inverse, and option reads under the typed Control Objective
-classification routes. The existing Subprocess Account Groups route now returns a deduplicated
-union of authorized Control and Control Objective source paths, preserving separate
-`contributingControls` and `contributingControlObjectives`. Callers receive contributions only
-from complete source paths for which they hold both Scope VIEW and classification VIEW; hidden
-source existence and counts are not exposed.
 
 Policy `POST` and `PATCH /{id}` each own nullable
 `subprocessScopeChanges`, `organizationScopeChanges`,
