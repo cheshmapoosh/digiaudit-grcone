@@ -262,7 +262,7 @@ export default function CentralPolicyObjectPage({
 
   const validate = () => {
     if (!normalizedCode) {
-      setValidationError(t("policy.validation.codeRequired", { defaultValue: "شناسه الزامی است." }));
+      setValidationError(t("policy.validation.codeRequired"));
       return false;
     }
     if (!normalizedTitle) {
@@ -383,7 +383,7 @@ export default function CentralPolicyObjectPage({
       <div className="policyObjectBody">
         <div style={{ display: activeTab === "general" ? "block" : "none" }}>
           <CatalogFormGrid className={nodeType === "GROUP" ? "modalTwoColumnGrid" : "modalThreeColumnGrid"}>
-            <FormField label={t("policy.fields.identifier", { defaultValue: "شناسه" })} required>
+            <FormField label={t("policy.fields.identifier")} required>
               {readOnly ? <Text className="objectPageValue">{(code) || "—"}</Text> : <Input
                 value={code}
                 readonly={mode !== "create"}

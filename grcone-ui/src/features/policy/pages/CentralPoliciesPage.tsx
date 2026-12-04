@@ -124,7 +124,7 @@ export default function CentralPoliciesPage() {
     const code = candidate?.code ?? candidate?.message;
     switch (code) {
       case "DUPLICATE_BUSINESS_KEY":
-        return t("policy.errors.duplicateCode", { defaultValue: "شناسه تکراری است." });
+        return t("policy.errors.duplicateCode");
       case "MASTER_DATA_NOT_FOUND":
       case "NOT_FOUND":
       case "PARENT_NOT_FOUND":

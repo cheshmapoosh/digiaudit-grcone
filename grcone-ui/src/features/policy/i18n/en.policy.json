@@ -10,7 +10,7 @@
       "policy": "Policy"
     },
     "fields": {
-      "identifier": "Identifier",
+      "identifier": "Code",
       "name": "Name",
       "type": "Type",
       "policyType": "Policy Type",
@@ -42,7 +42,7 @@
     "parent": {
       "none": "No Parent",
       "dialogTitle": "Select Parent",
-      "search": "Search by identifier or name"
+      "search": "Search by code or name"
     },
     "tabs": {
       "general": "General Information",
@@ -104,7 +104,7 @@
       }
     },
     "validation": {
-      "codeRequired": "Identifier is required.",
+      "codeRequired": "Code is required.",
       "titleRequired": "Name is required.",
       "groupRequired": "Policy group is required.",
       "invalidValidityRange": "Valid To must not be earlier than Valid From."
@@ -115,7 +115,7 @@
       "create": "Failed to create the policy item.",
       "update": "Failed to update the policy item.",
       "delete": "Failed to delete the policy item.",
-      "duplicateCode": "The identifier already exists.",
+      "duplicateCode": "The code already exists.",
       "notFound": "The requested item or its parent was not found.",
       "versionConflict": "The data was changed concurrently. Refresh and try again.",
       "invalidParent": "The selected parent is invalid.",

@@ -38,7 +38,7 @@
       "documents": "Documents"
     },
     "fields": {
-      "code": "Identifier",
+      "code": "Code",
       "name": "Control Objective",
       "description": "Description",
       "objectiveClass": "Objective Class",
@@ -58,7 +58,7 @@
       "submit": "Save"
     },
     "validation": {
-      "codeRequired": "Control Objective identifier is required.",
+      "codeRequired": "Control Objective code is required.",
       "nameRequired": "Control Objective is required.",
       "objectiveClassTooLong": "Objective Class cannot exceed 255 characters.",
       "invalidDate": "The entered date is invalid.",
@@ -71,7 +71,7 @@
       "create": "Failed to create control objective.",
       "update": "Failed to update control objective.",
       "delete": "Failed to delete control objective.",
-      "duplicateCode": "The Control Objective identifier already exists.",
+      "duplicateCode": "The Control Objective code already exists.",
       "notFound": "The selected control objective was not found.",
       "versionConflict": "The Control Objective was changed by another user. Reload the data and try again.",
       "invalidStatus": "The requested Control Objective status change is invalid.",

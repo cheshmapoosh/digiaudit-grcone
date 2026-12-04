@@ -17,7 +17,7 @@
       "none": "No parent",
       "select": "Select",
       "dialogTitle": "Select Parent Process",
-      "search": "Search by identifier or name"
+      "search": "Search by code or name"
     },
     "fields": {
       "name": "Name",
@@ -26,7 +26,7 @@
       "description": "Description",
       "createdAt": "Created At",
       "updatedAt": "Updated At",
-      "identifier": "Identifier",
+      "identifier": "Code",
       "parentProcess": "Parent Process",
       "owningProcess": "Owning Process",
       "nodeType": "Item Type",

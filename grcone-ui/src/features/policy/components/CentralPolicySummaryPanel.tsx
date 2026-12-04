@@ -54,7 +54,7 @@ export default function CentralPolicySummaryPanel({
     <div className="policySummaryPanel">
       <Bar startContent={<Title level="H4">{t("common.details")}</Title>} />
       <div className="policySummaryGrid">
-        <Row label={t("policy.fields.identifier", { defaultValue: "شناسه" })} value={<Text>{value.code}</Text>} />
+        <Row label={t("policy.fields.identifier")} value={<Text>{value.code}</Text>} />
         <Row label={t("policy.fields.name", { defaultValue: "نام" })} value={<Text>{value.title}</Text>} />
         <Row
           label={t("policy.fields.type", { defaultValue: "نوع" })}

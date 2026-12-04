@@ -17,7 +17,7 @@
       "none": "بدون والد",
       "select": "انتخاب",
       "dialogTitle": "انتخاب فرآیند والد",
-      "search": "جستجو بر اساس شناسه یا نام"
+      "search": "جستجو بر اساس کد یا نام"
     },
     "fields": {
       "name": "نام",
@@ -26,7 +26,7 @@
       "description": "شرح",
       "createdAt": "تاریخ ایجاد",
       "updatedAt": "تاریخ به‌روزرسانی",
-      "identifier": "شناسه",
+      "identifier": "کد",
       "parentProcess": "والد فرآیند",
       "owningProcess": "فرآیند مالک",
       "nodeType": "نوع آیتم",

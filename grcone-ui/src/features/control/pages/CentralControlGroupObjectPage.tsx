@@ -84,7 +84,7 @@ export default function CentralControlGroupObjectPage({
 
   const submit = async () => {
     if (!code.trim() || !title.trim()) {
-      setValidationError(t("control.validation.groupRequired", { defaultValue: "شناسه و نام گروه کنترل الزامی است." }));
+      setValidationError(t("control.validation.groupFieldsRequired"));
       return;
     }
     if (invalidDate || (validFrom && validTo && validFrom > validTo)) {

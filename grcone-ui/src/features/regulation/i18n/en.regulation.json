@@ -14,7 +14,7 @@
       "title": "Information"
     },
     "fields": {
-      "code": "Identifier",
+      "code": "Code",
       "groupCode": "Code",
       "name": "Name",
       "type": "Type",
@@ -36,7 +36,7 @@
       "none": "No Parent",
       "select": "Select",
       "dialogTitle": "Select Parent",
-      "search": "Search by identifier or name"
+      "search": "Search by code or name"
     },
     "tabs": {
       "general": "General Information",
@@ -128,7 +128,7 @@
       "confirm": "Are you sure you want to delete “{{title}}”?"
     },
     "validation": {
-      "codeRequired": "Identifier is required.",
+      "codeRequired": "Code is required.",
       "groupCodeRequired": "Code is required.",
       "nameRequired": "Name is required.",
       "parentRequired": "A parent is required for this record type.",
@@ -143,7 +143,7 @@
       "update": "The record could not be updated.",
       "move": "The record could not be moved.",
       "delete": "The record could not be deleted.",
-      "duplicateCode": "The identifier already exists.",
+      "duplicateCode": "The code already exists.",
       "duplicateGroupCode": "The code already exists.",
       "notFound": "The record or its parent was not found.",
       "versionConflict": "The record has changed. Refresh and try again.",
