@@ -49,7 +49,7 @@ export default function InitialControlSubprocessTab({ selection, editable, busy,
 
   return <section>
     {editable ? <div className="catalogRelationToolbar">
-      <CatalogActionButton design="Emphasized" disabled={busy} onClick={openPicker}>{t("control.subprocess.select")}</CatalogActionButton>
+      <CatalogActionButton design="Emphasized" disabled={busy} onClick={openPicker}>{t("catalogRelation.select")}</CatalogActionButton>
       {selection ? <CatalogActionButton disabled={busy} onClick={() => onChange(null)}>{t("common.clearSelection")}</CatalogActionButton> : null}
     </div> : null}
     <CatalogRelationTable rows={selection ? [selection] : []} columns={columns} rowKey={row => row.id}

@@ -7,6 +7,9 @@ import com.digiaudit.grcone.modules.document.api.dto.DocumentAggregateBatchReque
 import com.digiaudit.grcone.modules.document.api.dto.DocumentCommandResponse;
 import com.digiaudit.grcone.modules.document.application.DocumentCommandService;
 import com.digiaudit.grcone.modules.document.domain.DocumentLinkTargetType;
+import com.digiaudit.grcone.modules.masterdata.assignment.controlcontrolobjective.api.dto.CentralControlControlObjectiveAssignmentResponse;
+import com.digiaudit.grcone.modules.masterdata.assignment.controlcontrolobjective.application.CentralControlControlObjectiveAssignmentQueryService;
+import com.digiaudit.grcone.modules.masterdata.catalog.control.application.CentralControlCommandService;
 import com.digiaudit.grcone.modules.masterdata.catalog.controlobjective.api.dto.CreateCentralControlObjectiveRequest;
 import com.digiaudit.grcone.modules.masterdata.catalog.controlobjective.api.dto.UpdateCentralControlObjectiveRequest;
 import com.digiaudit.grcone.modules.masterdata.catalog.controlobjective.domain.entity.CentralControlObjectiveEntity;
@@ -73,6 +76,8 @@ public class CentralControlObjectiveCommandService {
   private final CentralControlObjectiveMapper mapper;
   private final ProcessService processes;
   private final CentralSubprocessControlObjectiveScopeQueryService subprocessScopes;
+  private final CentralControlCommandService controls;
+  private final CentralControlControlObjectiveAssignmentQueryService controlAssignments;
 
   public CentralControlObjectiveCommandService(
       CentralControlObjectiveRepository repository,
@@ -85,7 +90,8 @@ public class CentralControlObjectiveCommandService {
       RevisionMutationGuard mutationGuard,
       CentralRiskControlObjectiveAssignmentAggregateService riskAssignments,
       @Qualifier("masterDataRevisionClock") Clock clock, CentralControlObjectiveMapper mapper,
-      ProcessService processes, CentralSubprocessControlObjectiveScopeQueryService subprocessScopes) {
+      ProcessService processes, CentralSubprocessControlObjectiveScopeQueryService subprocessScopes,
+      CentralControlCommandService controls, CentralControlControlObjectiveAssignmentQueryService controlAssignments) {
     this.repository = repository;
     this.revisionCoordinator = revisionCoordinator;
     this.actorProvider = actorProvider;
@@ -99,6 +105,8 @@ public class CentralControlObjectiveCommandService {
     this.mapper = mapper;
     this.processes = processes;
     this.subprocessScopes = subprocessScopes;
+    this.controls = controls;
+    this.controlAssignments = controlAssignments;
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -246,12 +254,12 @@ public class CentralControlObjectiveCommandService {
                     completed(context, saved, operationType, expectedVersion, before),
                     riskAssignmentsResult.revisionContents(), scopeContents);
               };
-      var guards = requiredGuards(request.riskAssignments(), hasInitialSubprocesses);
+      var guards = requiredGuards(request.riskAssignments(), hasInitialSubprocesses, false);
       RevisionExecutionResult result = guards.isEmpty()
           ? revisionCoordinator.execute(revisionRequest, operation)
           : revisionCoordinator.executeStructural(guards, revisionRequest, operation);
       return aggregateResponse(result, documents.get(), canonicalRiskAssignments.get(),
-          canonicalEntity.get(), canonicalScopes.get());
+          canonicalEntity.get(), canonicalScopes.get(), null);
     } catch (DataIntegrityViolationException exception) {
       throw support.translateBusinessKeyViolation(
           exception, "UK_CENTRAL_CONTROL_OBJECTIVE_CODE", code);
@@ -270,7 +278,9 @@ public class CentralControlObjectiveCommandService {
     AtomicReference<List<DocumentCommandResponse>> documents = new AtomicReference<>(List.of());
     AtomicReference<List<CentralRiskControlObjectiveAssignmentResponse>> canonicalRiskAssignments = new AtomicReference<>(List.of());
     AtomicReference<List<CentralSubprocessControlObjectiveScopeResponse>> canonicalScopes = new AtomicReference<>();
+    AtomicReference<List<CentralControlControlObjectiveAssignmentResponse>> canonicalControlAssignments = new AtomicReference<>();
     boolean hasSubprocessesToAdd = !isEmpty(request.subprocessesToAdd());
+    boolean hasControlsToAdd = !isEmpty(request.controlsToAdd());
 
     RevisionRequest revisionRequest = RevisionRequest.central(
         "Update central control objective " + id,
@@ -283,6 +293,7 @@ public class CentralControlObjectiveCommandService {
               DocumentCommandService.PreparedAggregateContext prepared =
                   documentCommandService.prepareAggregate(request.documents());
               var selectedSubprocesses = processes.lockControlObjectiveSubprocesses(context, request.subprocessesToAdd());
+              var selectedControls = controls.lockControlObjectiveControls(context, request.controlsToAdd());
               riskAssignments.lockEndpoints(context, request.riskAssignments());
               CentralControlObjectiveEntity entity = lock(id);
               support.assertVersion(entity, expectedVersion);
@@ -295,7 +306,7 @@ public class CentralControlObjectiveCommandService {
               if (sameDefinition(
                       entity, title, description, objectiveClass, requestedStatus, request)
                   && isEmpty(request.documents()) && !preparedRiskAssignments.changed()
-                  && selectedSubprocesses.isEmpty()) {
+                  && selectedSubprocesses.isEmpty() && selectedControls.isEmpty()) {
                 throw new UnprocessableEntityException(
                     "NO_CHANGE", "error.masterdata.v2.noChange", "The command contains no change");
               }
@@ -330,17 +341,19 @@ public class CentralControlObjectiveCommandService {
                       "MD_CONTROL_MANAGE"));
               CentralRiskControlObjectiveAssignmentAggregateService.ApplyResult riskAssignmentsResult = riskAssignments.apply(preparedRiskAssignments, saved);
               canonicalRiskAssignments.set(riskAssignmentsResult.canonicalRows());
+              var controlContents = controls.applyControlObjectiveControls(context, saved, selectedControls);
+              if (hasControlsToAdd) canonicalControlAssignments.set(controlAssignments.forControlObjective(saved.getId()));
               return combine(
                   context,
                   completed(context, saved, RevisionOperationType.UPDATE, expectedVersion, before),
-                  riskAssignmentsResult.revisionContents(), scopeContents);
+                  riskAssignmentsResult.revisionContents(), controlContents, scopeContents);
             };
-    var guards = requiredGuards(request.riskAssignments(), hasSubprocessesToAdd);
+    var guards = requiredGuards(request.riskAssignments(), hasSubprocessesToAdd, hasControlsToAdd);
     RevisionExecutionResult result = guards.isEmpty()
         ? revisionCoordinator.execute(revisionRequest, operation)
         : revisionCoordinator.executeStructural(guards, revisionRequest, operation);
     return aggregateResponse(result, documents.get(), canonicalRiskAssignments.get(),
-        canonicalEntity.get(), canonicalScopes.get());
+        canonicalEntity.get(), canonicalScopes.get(), canonicalControlAssignments.get());
   }
 
   public MasterDataRevisionMutationResponse activate(UUID id, Long version) {
@@ -403,10 +416,11 @@ public class CentralControlObjectiveCommandService {
   }
 
   private List<MasterDataHierarchyKey> requiredGuards(
-      List<CentralRiskControlObjectiveAssignmentChangeRequest> riskAssignments, boolean hasSubprocesses) {
+      List<CentralRiskControlObjectiveAssignmentChangeRequest> riskAssignments, boolean hasSubprocesses, boolean hasControls) {
     var keys = new java.util.TreeSet<MasterDataHierarchyKey>(java.util.Comparator.comparing(Enum::name));
     if (!isEmpty(riskAssignments)) keys.addAll(List.of(MasterDataHierarchyKey.RISK));
-    if (hasSubprocesses) keys.addAll(List.of(MasterDataHierarchyKey.CONTROL, MasterDataHierarchyKey.PROCESS));
+    if (hasSubprocesses || hasControls) keys.add(MasterDataHierarchyKey.CONTROL);
+    if (hasSubprocesses) keys.add(MasterDataHierarchyKey.PROCESS);
     return List.copyOf(keys);
   }
 
@@ -438,10 +452,11 @@ public class CentralControlObjectiveCommandService {
       RevisionExecutionResult result,
       List<DocumentCommandResponse> documents,
       List<CentralRiskControlObjectiveAssignmentResponse> riskAssignments, CentralControlObjectiveResponse entity,
-      List<CentralSubprocessControlObjectiveScopeResponse> subprocessScopes) {
+      List<CentralSubprocessControlObjectiveScopeResponse> subprocessScopes,
+      List<CentralControlControlObjectiveAssignmentResponse> controlAssignments) {
     var primary = result.primaryResult();
     return new CentralControlObjectiveAggregateMutationResponse(
-        primary.entityId(), primary.revisionId(), primary.version(), documents, riskAssignments, entity, subprocessScopes);
+        primary.entityId(), primary.revisionId(), primary.version(), documents, riskAssignments, entity, subprocessScopes, controlAssignments);
   }
 
   private JsonNode snapshot(CentralControlObjectiveEntity entity) {

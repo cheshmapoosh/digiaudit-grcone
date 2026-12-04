@@ -2,6 +2,8 @@ import { CatalogFormGrid } from "@/shared/components/CatalogFormGrid";
 import { CatalogParentHeader } from "@/shared/components/CatalogParentHeader";
 import { DialogFooter } from "@/shared/components/DialogFooter";
 import { ControlObjectiveRiskTemplateAssignmentsTab, EMPTY_RISK_CONTROL_OBJECTIVE_ASSIGNMENT_DRAFT_STATE, useRiskControlObjectiveAssignmentPermissions, type RiskControlObjectiveAssignmentDraftState } from "@/features/risk-control-objective-assignment";
+import { ControlObjectiveControlsTab, useControlControlObjectiveAssignmentPermissions } from "@/features/control-control-objective-assignment";
+import type { CentralControlSummary } from "@/features/control/domain/centralControl.model";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useMasterDataAccess } from "@/features/master-data/security/masterDataAccess";
@@ -37,6 +39,7 @@ export type CentralControlObjectiveObjectMode = "create" | "view" | "edit";
 export type CentralControlObjectiveTabKey =
   | "general"
   | "subprocesses"
+  | "controls"
   | "risks"
   | "documents";
 
@@ -129,9 +132,13 @@ export default function CentralControlObjectiveObjectPage({
   const { t } = useTranslation();
   const scopePermissions = useControlObjectiveScopePermissions();
   const riskAssignmentPermissions = useRiskControlObjectiveAssignmentPermissions();
+  const controlAssignmentPermissions = useControlControlObjectiveAssignmentPermissions();
   const controlAccess = useMasterDataAccess("CONTROL");
   const canSelectSubprocesses = scopePermissions.create && controlAccess.manage;
+  const showControls = mode !== "create" && controlAssignmentPermissions.view;
+  const canSelectControls = mode === "edit" && controlAssignmentPermissions.create && permissions.update;
   const selectedTab = (activeTab === "subprocesses" && !scopePermissions.view)
+    || (activeTab === "controls" && !showControls)
     || (activeTab === "risks" && !riskAssignmentPermissions.view) ? "general" : activeTab;
   const [form, setForm] = useState<FormState>(() => toForm(value, mode === "create"));
   const [baseline, setBaseline] = useState(() => JSON.stringify(normalized(toForm(value, mode === "create"))));
@@ -141,6 +148,8 @@ export default function CentralControlObjectiveObjectPage({
   const [riskAssignmentDraft, setRiskAssignmentDraft] = useState<RiskControlObjectiveAssignmentDraftState>(EMPTY_RISK_CONTROL_OBJECTIVE_ASSIGNMENT_DRAFT_STATE);
   const [subprocessDrafts, setSubprocessDrafts] = useState<ProcessNode[]>([]);
   const [subprocessPickerOpen, setSubprocessPickerOpen] = useState(false);
+  const [controlDrafts, setControlDrafts] = useState<CentralControlSummary[]>([]);
+  const [controlPickerOpen, setControlPickerOpen] = useState(false);
   const scopeRef = useRef(mode === "create" ? "CREATE" : value?.id ?? "EMPTY");
 
   const readOnly = mode === "view";
@@ -153,9 +162,11 @@ export default function CentralControlObjectiveObjectPage({
     : subprocessDrafts.some(row => !intersectValidity(objectiveValidity, row))
       ? t("controlObjective.subprocessScope.draftNoOverlap") : null;
   const generalDirty = JSON.stringify(normalized(form)) !== baseline || dateDrafts.validFrom.dirty || dateDrafts.validTo.dirty;
-  const relationsBlocked = (riskAssignmentDraft.dirty && !riskAssignmentPermissions.create) || Boolean(subprocessError);
+  const relationsBlocked = (riskAssignmentDraft.dirty && !riskAssignmentPermissions.create) || Boolean(subprocessError)
+    || (controlDrafts.length > 0 && !canSelectControls);
+  const controlsNotReady = controlPickerOpen || (controlDrafts.length > 0 && !activeObjective);
   const dirty = generalDirty || documents.dirty || documents.uploading || riskAssignmentDraft.dirty
-    || subprocessDrafts.length > 0 || subprocessPickerOpen;
+    || subprocessDrafts.length > 0 || subprocessPickerOpen || controlDrafts.length > 0 || controlPickerOpen;
   const scope = mode === "create" ? "CREATE" : value?.id ?? "EMPTY";
 
   useEffect(() => {
@@ -168,6 +179,8 @@ export default function CentralControlObjectiveObjectPage({
       setRiskAssignmentDraft(EMPTY_RISK_CONTROL_OBJECTIVE_ASSIGNMENT_DRAFT_STATE);
       setSubprocessDrafts([]);
       setSubprocessPickerOpen(false);
+      setControlDrafts([]);
+      setControlPickerOpen(false);
       setDateDrafts({ validFrom: EMPTY_DATE_DRAFT, validTo: EMPTY_DATE_DRAFT });
       scopeRef.current = scope;
     }, 0);
@@ -215,7 +228,7 @@ export default function CentralControlObjectiveObjectPage({
   };
 
   const submit = async () => {
-    if (readOnly || subprocessPickerOpen || relationsBlocked || !validate()) return;
+    if (readOnly || subprocessPickerOpen || relationsBlocked || controlsNotReady || !validate()) return;
     const common = {
       title: form.title.trim(),
       description: form.description.trim() || null,
@@ -236,6 +249,7 @@ export default function CentralControlObjectiveObjectPage({
         : {
             ...common, status: form.status, version: value?.version ?? 0,
             subprocessesToAdd: subprocesses.length ? subprocesses : undefined,
+            controlsToAdd: controlDrafts.length ? controlDrafts.map(({ id, version }) => ({ controlId: id, version })) : undefined,
           };
     const result = await onSubmit(payload);
     if (result) {
@@ -247,6 +261,7 @@ export default function CentralControlObjectiveObjectPage({
   const saveDisabled =
     busy
     || subprocessPickerOpen
+    || controlsNotReady
     || relationsBlocked
     || invalidDate
     || documents.uploading
@@ -254,7 +269,7 @@ export default function CentralControlObjectiveObjectPage({
     || !documents.ready
     || riskAssignmentDraft.invalid
     || !riskAssignmentDraft.ready
-    || (!generalDirty && !documents.dirty && !riskAssignmentDraft.dirty && !subprocessDrafts.length);
+    || (!generalDirty && !documents.dirty && !riskAssignmentDraft.dirty && !subprocessDrafts.length && !controlDrafts.length);
 
   return (
     <div className="controlObjectiveObjectPage">
@@ -264,6 +279,7 @@ export default function CentralControlObjectiveObjectPage({
           const key = event.detail.tab.getAttribute("data-tab-key");
           if (key === "general" || key === "documents"
             || (key === "subprocesses" && scopePermissions.view)
+            || (key === "controls" && showControls)
             || (key === "risks" && riskAssignmentPermissions.view)) {
             onActiveTabChange(key);
           }
@@ -271,6 +287,7 @@ export default function CentralControlObjectiveObjectPage({
       >
         <Tab text={t("controlObjective.tabs.general")} selected={selectedTab === "general"} data-tab-key="general" />
         <Tab text={t("controlObjective.tabs.subprocesses")} selected={selectedTab === "subprocesses"} disabled={!scopePermissions.view} data-tab-key="subprocesses" />
+        {showControls ? <Tab text={t("controlObjective.tabs.controls")} selected={selectedTab === "controls"} data-tab-key="controls" /> : null}
         <Tab text={t("controlObjective.tabs.risks")} selected={selectedTab === "risks"} disabled={!riskAssignmentPermissions.view} data-tab-key="risks" />
         <Tab text={t("controlObjective.tabs.documents")} selected={selectedTab === "documents"} data-tab-key="documents" />
       </DetailTabContainer>
@@ -340,6 +357,17 @@ export default function CentralControlObjectiveObjectPage({
               }} />
           ) : null}
         </div>
+
+        {showControls && value?.id ? (
+          <div className={selectedTab === "controls" ? "controlObjectiveTabPanel" : "controlObjectiveTabPanel controlObjectiveTabPanelHidden"}>
+            <ControlObjectiveControlsTab controlObjectiveId={value.id}
+              canonicalRows={readOnly ? value.relations?.controlAssignments : undefined}
+              edit={canSelectControls ? {
+                drafts: controlDrafts, onChange: setControlDrafts, busy, active: activeObjective,
+                pickerOpen: controlPickerOpen, onPickerOpenChange: setControlPickerOpen,
+              } : undefined} />
+          </div>
+        ) : null}
 
         <div className={selectedTab === "risks" ? "controlObjectiveTabPanel" : "controlObjectiveTabPanel controlObjectiveTabPanelHidden"}>
           {riskAssignmentPermissions.view ? <ControlObjectiveRiskTemplateAssignmentsTab canonicalRows={value?.relations?.riskAssignments} controlObjectiveId={value?.id ?? null} readOnly={readOnly} busy={busy} onDraftStateChange={setRiskAssignmentDraft} /> : null}

@@ -21,6 +21,11 @@
       "confirm": "Are you sure you want to delete control objective “{{title}}”?"
     },
     "subprocessSelection": "Select Subprocesses",
+    "controlSelection": {
+      "title": "Select Controls",
+      "search": "Search by control code or name",
+      "inactive": "The control objective must be active to save the selected controls."
+    },
     "subprocessScope": {
       "noOverlap": "This subprocess has no validity overlap with the control objective.",
       "draftNoOverlap": "Some selected subprocesses have no validity overlap with the control objective. Adjust the objective's dates or clear those selections."
@@ -28,6 +33,7 @@
     "tabs": {
       "general": "General Information",
       "subprocesses": "Subprocess",
+      "controls": "Controls",
       "risks": "Risks",
       "documents": "Documents"
     },

@@ -131,7 +131,7 @@ export function WorkbookImportDialog<T extends ValidatedWorkbook>({
       <FlexBox wrap="Wrap" alignItems="Center" className="workbookImportActions">
         <Button icon="download" disabled={busy} onClick={download}>{t("catalogImport.template")}</Button>
         <SingleFileUploader accept=".xlsx" disabled={busy} accessibleName={t("catalogImport.choose")} onSelect={selectFile}>
-          <Button disabled={busy}>{t("catalogImport.choose")}</Button>
+          <Button disabled={busy}>{t("common.select")}</Button>
         </SingleFileUploader>
         {file ? <Text className="workbookImportFileName" maxLines={1} title={file.name}>{file.name}</Text> : null}
       </FlexBox>

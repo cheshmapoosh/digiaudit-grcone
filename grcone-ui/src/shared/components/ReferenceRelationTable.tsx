@@ -7,11 +7,12 @@ import { CatalogRelationToolbar, type CatalogRelationFilter } from "./CatalogRel
 
 export interface ReferenceRelationRow { id: string; code: string; title: string; endpointStatus: "ACTIVE" | "INACTIVE" | "DELETED"; endpointValidFrom: string | null; endpointValidTo: string | null; status: "ACTIVE" | "INACTIVE" | "DELETED"; validFrom: string | null; validTo: string | null; draft?: boolean; }
 /** Typed adapters supply rows and drafts; catalog aggregates own persistence. */
-export function ReferenceRelationTable({ load, titleKey, projectRows, selectionAction }: {
+export function ReferenceRelationTable({ load, titleKey, projectRows, selectionAction, showEndpointDetails = true }: {
   load: (signal: AbortSignal) => Promise<ReferenceRelationRow[]>;
   titleKey: string;
   projectRows?: (rows: ReferenceRelationRow[]) => ReferenceRelationRow[];
   selectionAction?: ReactNode;
+  showEndpointDetails?: boolean;
 }) {
   const { t } = useTranslation();
   const [rows, setRows] = useState<ReferenceRelationRow[]>([]); const [loading, setLoading] = useState(true);
@@ -36,9 +37,10 @@ export function ReferenceRelationTable({ load, titleKey, projectRows, selectionA
     { key: "validFrom", header: t("catalogRelation.validFrom"), cell: row => formatPersianDate(row.validFrom) },
     { key: "validTo", header: t("catalogRelation.validTo"), cell: row => formatPersianDate(row.validTo) },
   ];
+  const visibleColumns = showEndpointDetails ? columns : columns.filter(({ key }) => key !== "endpointStatus" && key !== "endpointValidity");
   return <section><CatalogRelationToolbar title={t(titleKey)} search={search} onSearch={setSearch} filter={filter} onFilter={setFilter}
     selectionAction={loading || error ? undefined : selectionAction} />
     {error ? <MessageStrip design="Negative">{t("centralAssignment.errors.generic")}</MessageStrip> : null}
-    <CatalogRelationTable rows={visible} columns={columns} rowKey={row => row.id} loading={loading} accessibleName={t(titleKey)} emptyText={t("catalogRelation.empty")} />
+    <CatalogRelationTable rows={visible} columns={visibleColumns} rowKey={row => row.id} loading={loading} accessibleName={t(titleKey)} emptyText={t("catalogRelation.empty")} />
   </section>;
 }

@@ -79,14 +79,29 @@ public class CentralControlControlObjectiveAssignmentAggregateService {
     return new PreparedChanges(control.getId(), mutations.stream().filter(Objects::nonNull).toList(), context);
   }
 
+  public PreparedChanges prepareFromControlObjective(RevisionExecutionContext context, CentralControlEntity control,
+      CentralControlObjectiveEntity controlObjective) {
+    requireAssignmentAccess();
+    guard.requireHierarchyGuard(context, MasterDataHierarchyKey.CONTROL);
+    var existing = assignments.lockByBusinessKeys(control.getId(), List.of(controlObjective.getId()))
+        .stream().findFirst().orElse(null);
+    var mutation = createOrRestore(new ControlEndpoint(control.getId(), control.getStatus()), controlObjective, existing,
+        existing == null ? null : existing.getValidFrom(), existing == null ? null : existing.getValidTo());
+    return new PreparedChanges(control.getId(), List.of(mutation), context);
+  }
+
   public ApplyResult apply(PreparedChanges prepared, CentralControlEntity control) {
+    List<RevisionContentResult> contents = applyChanges(prepared, control);
+    List<CentralControlControlObjectiveAssignmentResponse> canonical = canView() ? canonicalRows(control) : List.of();
+    return new ApplyResult(contents, canonical);
+  }
+
+  public List<RevisionContentResult> applyChanges(PreparedChanges prepared, CentralControlEntity control) {
     if (!prepared.controlId.equals(control.getId())) throw new IllegalStateException("Prepared assignments belong to another Control");
     UUID actor = users.getCurrentPrincipal().getUserId(); Instant now = Instant.now(clock);
     for (PreparedMutation mutation : prepared.mutations) apply(mutation, actor, now);
     if (!prepared.mutations.isEmpty()) assignments.saveAllAndFlush(prepared.mutations.stream().map(PreparedMutation::entity).toList());
-    List<RevisionContentResult> contents = prepared.mutations.stream().map(mutation -> revisionContent(mutation, prepared.context)).toList();
-    List<CentralControlControlObjectiveAssignmentResponse> canonical = canView() ? canonicalRows(control) : List.of();
-    return new ApplyResult(contents, canonical);
+    return prepared.mutations.stream().map(mutation -> revisionContent(mutation, prepared.context)).toList();
   }
 
   public List<CentralControlControlObjectiveAssignmentResponse> canonicalRows(CentralControlEntity control) {

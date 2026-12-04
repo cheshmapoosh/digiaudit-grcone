@@ -14,6 +14,8 @@ import com.digiaudit.grcone.modules.masterdata.catalog.control.domain.entity.Cen
 import com.digiaudit.grcone.modules.masterdata.catalog.control.domain.enums.CentralControlTriggerType;
 import com.digiaudit.grcone.modules.masterdata.catalog.control.domain.repository.CentralControlGroupRepository;
 import com.digiaudit.grcone.modules.masterdata.catalog.control.domain.repository.CentralControlRepository;
+import com.digiaudit.grcone.modules.masterdata.catalog.controlobjective.api.dto.UpdateCentralControlObjectiveRequest.ControlSelection;
+import com.digiaudit.grcone.modules.masterdata.catalog.controlobjective.domain.entity.CentralControlObjectiveEntity;
 import com.digiaudit.grcone.modules.masterdata.catalog.regulation.api.dto.CentralRegulationDtos.RequirementControlSelection;
 import com.digiaudit.grcone.modules.masterdata.catalog.regulation.domain.entity.CentralRegulationRequirementEntity;
 import com.digiaudit.grcone.modules.masterdata.process.application.ProcessService;
@@ -174,6 +176,27 @@ public class CentralControlCommandService {
             "error.masterdata.centralAssignment.invalidChange", "Duplicate Control selection");
       }
     }
+    return lockSelectedControls(versions);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<CentralControlEntity> lockControlObjectiveControls(
+      RevisionExecutionContext context, List<ControlSelection> selections) {
+    if (selections == null || selections.isEmpty()) return List.of();
+    mutationGuard.requireHierarchyGuard(context, MasterDataHierarchyKey.CONTROL);
+    authorization.requireManageWithReference("CONTROL", "CONTROL");
+    var versions = new TreeMap<UUID, Long>();
+    for (var selection : selections) {
+      long version = support.requireVersion(selection.version());
+      if (versions.putIfAbsent(selection.controlId(), version) != null) {
+        throw new UnprocessableEntityException("CONTROL_CONTROL_OBJECTIVE_ASSIGNMENT_CHANGE_INVALID",
+            "error.masterdata.centralAssignment.invalidChange", "Duplicate Control selection");
+      }
+    }
+    return lockSelectedControls(versions);
+  }
+
+  private List<CentralControlEntity> lockSelectedControls(TreeMap<UUID, Long> versions) {
     List<CentralControlEntity> locked = new ArrayList<>();
     for (var entry : versions.entrySet()) {
       var control = lock(entry.getKey());
@@ -197,6 +220,23 @@ public class CentralControlCommandService {
       var saved = repository.saveAndFlush(control);
       contents.addAll(completed(context, saved, RevisionOperationType.UPDATE, version, before).contentResults());
       contents.addAll(requirementAssignments.applyChanges(prepared, saved));
+    }
+    return contents;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<RevisionContentResult> applyControlObjectiveControls(
+      RevisionExecutionContext context, CentralControlObjectiveEntity controlObjective,
+      List<CentralControlEntity> controls) {
+    List<RevisionContentResult> contents = new ArrayList<>();
+    for (var control : controls) {
+      var prepared = controlObjectiveAssignments.prepareFromControlObjective(context, control, controlObjective);
+      long version = control.getVersion();
+      JsonNode before = snapshot(control);
+      control.referenceAssignmentsChanged(actorProvider.currentActorId(), Instant.now(clock));
+      var saved = repository.saveAndFlush(control);
+      contents.addAll(completed(context, saved, RevisionOperationType.UPDATE, version, before).contentResults());
+      contents.addAll(controlObjectiveAssignments.applyChanges(prepared, saved));
     }
     return contents;
   }

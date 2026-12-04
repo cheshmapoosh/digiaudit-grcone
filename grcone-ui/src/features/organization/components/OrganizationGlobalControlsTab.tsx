@@ -71,7 +71,7 @@ export default function OrganizationGlobalControlsTab({ assigned, draft, editabl
     return <section>
         <CatalogRelationToolbar search={search} onSearch={setSearch} filter={filter} onFilter={setFilter} busy={busy}
             selectionAction={editable ? <CatalogActionButton design="Emphasized" disabled={busy} onClick={showPicker}>
-                {t("organization.globalControls.select")}
+                {t("catalogRelation.select")}
             </CatalogActionButton> : null} />
         {draft ? <MessageStrip design="Information" hideCloseButton>{t("organization.globalControls.pending")}</MessageStrip> : null}
         <CatalogRelationTable rows={visible} columns={columns} rowKey={(row) => row.id}

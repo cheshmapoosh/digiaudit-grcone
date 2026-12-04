@@ -534,7 +534,7 @@ public class CentralSubprocessControlObjectiveScopeAggregateService {
   }
 
   private void requireProcessGuard(RevisionExecutionContext context) {
-    if (context.acquiredHierarchyKey() != MasterDataHierarchyKey.PROCESS) {
+    if (!context.hasHierarchyGuard(MasterDataHierarchyKey.PROCESS)) {
       throw new IllegalStateException(
           "Control Objective Scope aggregate changes require the PROCESS hierarchy guard");
     }

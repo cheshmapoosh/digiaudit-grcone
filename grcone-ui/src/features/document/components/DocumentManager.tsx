@@ -1250,8 +1250,9 @@ export default function DocumentManager({
                         <Button
                             design="Emphasized"
                             disabled={!canUploadDocuments}
+                            accessibleName={t("document.actions.upload", { defaultValue: "Select File" })}
                         >
-                            {t("document.actions.upload", { defaultValue: "Select File" })}
+                            {t("common.select")}
                         </Button>
                     </FileUploader>
                 ) : null}

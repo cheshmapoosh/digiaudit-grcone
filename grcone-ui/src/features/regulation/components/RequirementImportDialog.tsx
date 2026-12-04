@@ -118,7 +118,7 @@ export default function RequirementImportDialog({ regulationId, regulationTitle,
           <Button icon="download" disabled={busy} onClick={() => void downloadTemplate()}>{t("regulation.import.template")}</Button>
           <FileUploader hideInput accept=".xlsx" disabled={busy} accessibleName={t("regulation.import.chooseFile")}
             onChange={event => { const uploader = event.currentTarget; if (uploader) { selectFile(uploader.files?.[0]); uploader.value = ""; } }}>
-            <Button icon="upload" disabled={busy}>{t("regulation.import.chooseFile")}</Button>
+            <Button icon="upload" disabled={busy}>{t("common.select")}</Button>
           </FileUploader>
           {file ? <Text>{file.name}</Text> : null}
         </FlexBox>

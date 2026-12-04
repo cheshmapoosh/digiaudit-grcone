@@ -9,7 +9,7 @@ import {
     useState,
     type CSSProperties,
 } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, type BlockerFunction } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import "@ui5/webcomponents-fiori/dist/FlexibleColumnLayout.js";
@@ -37,6 +37,19 @@ import {
 type RouteMode = "list" | "create" | "view" | "edit";
 type UiDir = "rtl" | "ltr";
 type FclLayout = "OneColumn" | "TwoColumnsStartExpanded";
+
+const ORGANIZATION_TABS: readonly OrganizationTabKey[] = [
+    "general", "subprocesses", "risks", "controls", "globalControls", "regulations",
+    "objectives", "businessObjectives", "policies", "owners", "documents",
+];
+
+const staysInOrganizationForm: BlockerFunction = ({ currentLocation, nextLocation }) => {
+    if (currentLocation.pathname !== nextLocation.pathname) return false;
+    if (!currentLocation.pathname.endsWith("/new")) return true;
+    const currentParent = new URLSearchParams(currentLocation.search).get("parentId");
+    const nextParent = new URLSearchParams(nextLocation.search).get("parentId");
+    return currentParent === nextParent;
+};
 
 
 function useOrganizationRouteMode(): RouteMode {
@@ -257,8 +270,6 @@ export default function OrganizationsFclShellPage() {
     const [documentAggregateError, setDocumentAggregateError] = useState<DocumentAggregateDraftError | null>(null);
     const [deleteCandidate, setDeleteCandidate] = useState<OrganizationNode | null>(null);
     const [submitting, setSubmitting] = useState(false);
-    const [objectActiveTab, setObjectActiveTab] =
-        useState<OrganizationTabKey>("general");
     const [selectedTreeId, setSelectedTreeId] = useState<string | null>(null);
     const [treeExpansionAnchorId, setTreeExpansionAnchorId] = useState<string | null>(null);
     const [generalInformationDirty, setGeneralInformationDirty] = useState(false);
@@ -267,7 +278,7 @@ export default function OrganizationsFclShellPage() {
     const [leaveConfirmationOpen, setLeaveConfirmationOpen] = useState(false);
     const pendingLeaveActionRef = useRef<(() => void) | null>(null);
     const objectPageDirty = generalInformationDirty || documentDirty || localDirty;
-    const { blocker, runWithNavigationBypass } = useUnsavedChangesGuard(objectPageDirty);
+    const { blocker, runWithNavigationBypass } = useUnsavedChangesGuard(objectPageDirty, staysInOrganizationForm);
 
     const requestObjectPageLeave = useCallback((action: () => void) => {
         if (!objectPageDirty) {
@@ -303,10 +314,24 @@ export default function OrganizationsFclShellPage() {
     const selectedRouteItem = organizationId ? nodesById[organizationId] ?? null : null;
     const selectedTreeItem = selectedTreeId ? nodesById[selectedTreeId] ?? null : null;
 
-    const queryParentId = useMemo(() => {
-        const searchParams = new URLSearchParams(location.search);
-        return searchParams.get("parentId");
-    }, [location.search]);
+    const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
+    const queryParentId = searchParams.get("parentId");
+    const requestedTab = searchParams.get("tab");
+    const objectActiveTab = ORGANIZATION_TABS.find(tab => tab === requestedTab) ?? "general";
+
+    const navigateWithinOrganization = useCallback((params: URLSearchParams) => {
+        navigate({ pathname: location.pathname, search: params.toString() });
+    }, [location.pathname, navigate]);
+
+    const handleObjectTabChange = (tab: OrganizationTabKey) => {
+        if (tab === objectActiveTab) return;
+        const params = new URLSearchParams(searchParams);
+        params.set("tab", tab);
+        params.delete("localSection");
+        params.delete("localRowId");
+        params.delete("policyTargetId");
+        navigateWithinOrganization(params);
+    };
 
     const objectTabScopeKey = useMemo(() => {
         if (routeMode === "create") {
@@ -335,15 +360,6 @@ export default function OrganizationsFclShellPage() {
         setDocumentDirty(false);
         setLocalDirty(false);
     }, [objectTabScopeKey]);
-
-    useEffect(() => {
-        const requested = new URLSearchParams(location.search).get("tab");
-        const tabs: OrganizationTabKey[] = ["general", "subprocesses", "risks", "controls", "globalControls",
-            "regulations", "objectives", "businessObjectives", "policies", "owners", "documents"];
-        const next = tabs.includes(requested as OrganizationTabKey)
-            ? requested as OrganizationTabKey : "general";
-        setObjectActiveTab((current) => current === next ? current : next);
-    }, [location.search]);
 
     const treeSelectedId = useMemo(() => {
         if (routeMode === "create") {
@@ -771,27 +787,11 @@ export default function OrganizationsFclShellPage() {
                             }
                             onCancel={handleCancel}
                             onEdit={() => handleEdit()}
-                            onActiveTabChange={(tab) => {
-                                setObjectActiveTab(tab);
-                                const params = new URLSearchParams(location.search);
-                                params.set("tab", tab);
-                                if (tab !== objectActiveTab) {
-                                    params.delete("localSection");
-                                    params.delete("localRowId");
-                                    params.delete("policyTargetId");
-                                }
-                                runWithNavigationBypass(() => navigate({
-                                    pathname: location.pathname,
-                                    search: params.toString(),
-                                }));
-                            }}
+                            onActiveTabChange={handleObjectTabChange}
                             onDirtyChange={setGeneralInformationDirty}
                             onDocumentDirtyChange={setDocumentDirty}
                             onLocalDirtyChange={setLocalDirty}
-                            onLocalNavigation={(params) => runWithNavigationBypass(() => navigate({
-                                pathname: location.pathname,
-                                search: params.toString(),
-                            }))}
+                            onLocalNavigation={navigateWithinOrganization}
                         />
                     ) : (
                         <MessageStrip design="Information" hideCloseButton>

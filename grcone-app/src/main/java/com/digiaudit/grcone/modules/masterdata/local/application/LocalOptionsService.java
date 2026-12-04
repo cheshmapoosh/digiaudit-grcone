@@ -13,6 +13,7 @@ import com.digiaudit.grcone.modules.masterdata.shared.domain.MasterDataLifecycle
 import java.nio.ByteBuffer;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
@@ -30,7 +31,7 @@ public class LocalOptionsService {
   private static final String CATALOG_COLUMNS =
       "x.id, x.code, x.title display_label, x.status, x.valid_from, x.valid_to, x.version";
   private static final String SEARCH =
-      " and (:q = '' or instr(upper(x.code), upper(:q)) > 0 or instr(upper(x.title), upper(:q)) > 0)";
+      " and (:q is null or instr(upper(x.code), upper(:q)) > 0 or instr(upper(x.title), upper(:q)) > 0)";
   private final LocalCommandRules rules;
   private final NamedParameterJdbcTemplate jdbc;
   private final LocalOrganizationSubprocessScopeRepository contexts;
@@ -59,7 +60,7 @@ public class LocalOptionsService {
     rules.requireView("PROCESS");
     return page("select x.id, x.code, x.name display_label, x.status, x.valid_from, x.valid_to, x.version"
         + " from organization x where x.status = 'ACTIVE'"
-        + " and (:q = '' or instr(upper(x.code), upper(:q)) > 0"
+        + " and (:q is null or instr(upper(x.code), upper(:q)) > 0"
         + " or instr(upper(x.name), upper(:q)) > 0)",
         parameters(q), page, size, sort, direction, this::catalog);
   }
@@ -119,7 +120,7 @@ public class LocalOptionsService {
     rules.requireWrite("PROCESS", "CONTROL");
     String sql = "select x.id, trim(x.first_name || ' ' || x.last_name) display_label"
         + " from app_user x where x.enabled = 1 and x.locked = 0"
-        + " and (:q = '' or instr(upper(x.first_name), upper(:q)) > 0"
+        + " and (:q is null or instr(upper(x.first_name), upper(:q)) > 0"
         + " or instr(upper(x.last_name), upper(:q)) > 0)";
     return page(sql, parameters(q), page, size, sort, direction,
         (rs, row) -> new LocalOptionDtos.Owner(
@@ -203,7 +204,7 @@ public class LocalOptionsService {
         + " d on d.id = x." + definitionColumn
         + " where x.subprocess_id = :sp and x." + definitionColumn
         + " = :definition and x.status = 'ACTIVE' and d.status = 'ACTIVE'"
-        + " and (:q = '' or instr(upper(d.code), upper(:q)) > 0"
+        + " and (:q is null or instr(upper(d.code), upper(:q)) > 0"
         + " or instr(upper(d.title), upper(:q)) > 0)";
     return page(sql, parameters(q).addValue("sp", raw(subprocessId))
             .addValue("definition", raw(definitionId)),
@@ -351,7 +352,7 @@ public class LocalOptionsService {
         + " and r." + rightDefinitionColumn + " = :rightDefinition"
         + " and x.status = 'ACTIVE' and l.status = 'ACTIVE' and r.status = 'ACTIVE'"
         + " and ld.status = 'ACTIVE' and rd.status = 'ACTIVE'"
-        + " and (:q = '' or instr(upper(ld.code), upper(:q)) > 0"
+        + " and (:q is null or instr(upper(ld.code), upper(:q)) > 0"
         + " or instr(upper(ld.title), upper(:q)) > 0"
         + " or instr(upper(rd.code), upper(:q)) > 0"
         + " or instr(upper(rd.title), upper(:q)) > 0)";
@@ -415,7 +416,7 @@ public class LocalOptionsService {
   private MapSqlParameterSource parameters(String q) {
     String normalized = q == null ? "" : q.trim();
     if (normalized.length() > 100) throw rules.bad("Search exceeds 100 characters");
-    return new MapSqlParameterSource("q", normalized);
+    return new MapSqlParameterSource().addValue("q", normalized.isEmpty() ? null : normalized, Types.VARCHAR);
   }
 
   private static <E extends Enum<E>> List<String> names(E[] values) {

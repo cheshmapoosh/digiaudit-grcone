@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useBeforeUnload, useBlocker, useLocation } from "react-router-dom";
+import { useBeforeUnload, useBlocker, useLocation, type BlockerFunction } from "react-router-dom";
 
-export function useUnsavedChangesGuard(dirty: boolean) {
+export function useUnsavedChangesGuard(dirty: boolean, preservesDrafts?: BlockerFunction) {
     const bypassRef = useRef(false);
     const location = useLocation();
-    const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    const blocker = useBlocker((navigation) => {
+        const { currentLocation, nextLocation } = navigation;
         const locationChanges = `${currentLocation.pathname}${currentLocation.search}`
             !== `${nextLocation.pathname}${nextLocation.search}`;
         if (!dirty || !locationChanges) return false;
@@ -12,7 +13,7 @@ export function useUnsavedChangesGuard(dirty: boolean) {
             bypassRef.current = false;
             return false;
         }
-        return true;
+        return !preservesDrafts?.(navigation);
     });
 
     useEffect(() => {

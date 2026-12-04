@@ -1,6 +1,7 @@
 import type { RiskControlObjectiveAssignment, RiskControlObjectiveAssignmentChange } from "@/features/risk-control-objective-assignment";
 import type { DocumentAggregateRequest } from "@/features/document";
 import type { CentralSubprocessControlObjectiveScope } from "@/features/control-objective-scope";
+import type { ControlControlObjectiveAssignment } from "@/features/control-control-objective-assignment";
 
 export type CentralControlObjectiveStatus = "ACTIVE" | "INACTIVE" | "DELETED";
 export type CentralControlObjectiveEditableStatus = Exclude<CentralControlObjectiveStatus, "DELETED">;
@@ -17,7 +18,7 @@ export interface CentralControlObjectiveSummary {
 }
 
 export interface CentralControlObjectiveDetail extends CentralControlObjectiveSummary {
-  relations?: Pick<CentralControlObjectiveMutationResponse, "riskAssignments" | "subprocessScopes">;
+  relations?: Pick<CentralControlObjectiveMutationResponse, "riskAssignments" | "subprocessScopes" | "controlAssignments">;
   description: string | null;
   createdAt: string;
   createdBy: string;
@@ -55,6 +56,7 @@ export interface UpdateCentralControlObjectiveCommand {
   documents: DocumentAggregateRequest;
   riskAssignments: RiskControlObjectiveAssignmentChange[];
   subprocessesToAdd?: ControlObjectiveSubprocessSelection[];
+  controlsToAdd?: { controlId: string; version: number }[];
 }
 
 export interface CentralControlObjectiveMutationResponse {
@@ -65,6 +67,7 @@ export interface CentralControlObjectiveMutationResponse {
   finalizedDocuments: unknown[];
   riskAssignments: RiskControlObjectiveAssignment[];
   subprocessScopes?: CentralSubprocessControlObjectiveScope[];
+  controlAssignments?: ControlControlObjectiveAssignment[];
 }
 
 export interface CentralControlObjectiveRevisionResponse {

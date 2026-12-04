@@ -43,7 +43,6 @@
       "documents": "Documents"
     },
     "globalControls": {
-      "select": "Select from catalog",
       "selectTitle": "Select Global Controls",
       "empty": "No Global Controls are assigned to this unit.",
       "loadError": "The Global Control catalog could be loaded. Try again.",
